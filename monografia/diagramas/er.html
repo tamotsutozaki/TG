@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Modelo de dados</title>
+<!-- Fonte do diagrama-er.png: renderizado por monografia/diagramas/renderizar.py -->
+<style>
+  body { margin: 0; background: #fff; }
+  text { font-family: Arial, Helvetica, sans-serif; fill: #222; }
+  .entidade { font-size: 30px; font-weight: bold; text-anchor: middle; }
+  .campo { font-size: 25px; }
+  .chave { font-size: 22px; fill: #666; text-anchor: end; }
+  .rel { font-size: 25px; font-style: italic; fill: #333; }
+</style>
+</head>
+<body>
+<!-- Coordenadas em unidades do desenho; a imagem sai com 2700 px de largura -->
+<svg id="diagrama" xmlns="http://www.w3.org/2000/svg" width="2700" height="3620" viewBox="0 0 1708 2290"></svg>
+<script>
+const NS = 'http://www.w3.org/2000/svg';
+const svg = document.getElementById('diagrama');
+function el(tag, attrs, texto) {
+  const e = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  if (texto !== undefined) e.textContent = texto;
+  svg.appendChild(e);
+  return e;
+}
+const COL = { A: 28, B: 617, C: 1205 }, LARG = 474, CAB = 60, LIN = 42;
+const caixas = {};
+function entidade(nome, col, y, campos) {
+  const x = COL[col], h = CAB + LIN * campos.length + 14;
+  el('rect', { x, y, width: LARG, height: h, fill: '#fff', stroke: '#444', 'stroke-width': 3 });
+  el('rect', { x, y, width: LARG, height: CAB, fill: '#e8eaf6', stroke: '#444', 'stroke-width': 3 });
+  el('text', { class: 'entidade', x: x + LARG / 2, y: y + 41 }, nome);
+  campos.forEach(([c, k], i) => {
+    const yy = y + CAB + 32 + i * LIN;
+    const t = el('text', { class: 'campo', x: x + 20, y: yy }, c);
+    if (c === 'Id' || (k && k.startsWith('PK'))) t.setAttribute('font-weight', 'bold');
+    if (k) el('text', { class: 'chave', x: x + LARG - 18, y: yy }, k);
+  });
+  caixas[nome] = { x, y, h, cx: x + LARG / 2, dir: x + LARG, base: y + h };
+  return caixas[nome];
+}
+
+// Pontas: "um" = ||, "zero-um" = o|, "muitos" = o< (pé de galinha com zero)
+function ponta(px, py, dx, dy, tipo) {
+  const nx = -dy, ny = dx, s = { stroke: '#333', 'stroke-width': 2.6, fill: 'none' };
+  const at = (d, o) => [px + dx * d + nx * o, py + dy * d + ny * o];
+  const traco = d => { const a = at(d, -11), b = at(d, 11); el('line', { x1: a[0], y1: a[1], x2: b[0], y2: b[1], ...s }); };
+  const circulo = d => { const c = at(d, 0); el('circle', { cx: c[0], cy: c[1], r: 7.5, fill: '#fff', stroke: '#333', 'stroke-width': 2.6 }); };
+  if (tipo === 'um') { traco(9); traco(17); }
+  if (tipo === 'zero-um') { traco(10); circulo(26); }
+  if (tipo === 'muitos') {
+    const v = at(22, 0);
+    for (const o of [-13, 0, 13]) { const a = at(0, o); el('line', { x1: a[0], y1: a[1], x2: v[0], y2: v[1], ...s }); }
+    circulo(30);
+  }
+}
+function relacao(pontos, inicio, fim, rotulo, rx, ry, ancora = 'start') {
+  el('polyline', { points: pontos.map(p => p.join(',')).join(' '), fill: 'none', stroke: '#333', 'stroke-width': 2.6 });
+  const dir = (a, b) => { const d = Math.hypot(b[0] - a[0], b[1] - a[1]); return [(b[0] - a[0]) / d, (b[1] - a[1]) / d]; };
+  const [a, b] = [pontos[0], pontos[1]], [y, z] = [pontos[pontos.length - 1], pontos[pontos.length - 2]];
+  ponta(a[0], a[1], ...dir(a, b), inicio);
+  ponta(y[0], y[1], ...dir(y, z), fim);
+  el('text', { class: 'rel', x: rx, y: ry, 'text-anchor': ancora }, rotulo);
+}
+
+const convite = entidade('CONVITE_LABORATORIO', 'A', 85, [['Id', 'PK'], ['TokenHash', 'UK'], ['ExpiraEm'], ['UsadoEm'],
+  ['RevogadoEm'], ['CriadoPorId', 'FK'], ['LaboratorioId', 'FK']]);
+const labo = entidade('LABORATORIO', 'B', 85, [['Id', 'PK'], ['Nome'], ['Cnpj', 'UK'], ['CodigoVinculo', 'UK'],
+  ['ResponsavelTecnico (nome, CRMV)'], ['Ativo']]);
+const usuario = entidade('USUARIO', 'C', 85, [['Id', 'PK'], ['Email', 'UK'], ['SenhaHash'], ['Papel'],
+  ['LaboratorioId', 'FK'], ['CrmvNumero, CrmvEstado'], ['Ativo']]);
+const insumo = entidade('INSUMO', 'A', 570, [['Id', 'PK'], ['Nome'], ['QuantidadeAtual'], ['QuantidadeMinima'],
+  ['LaboratorioId', 'FK']]);
+const tipo = entidade('TIPO_EXAME', 'B', 570, [['Id', 'PK'], ['Nome'], ['PrazoEstimadoDias'], ['CodigoPadrao'],
+  ['LaboratorioId', 'FK']]);
+const vinculo = entidade('VINCULO_VETERINARIO', 'C', 570, [['Id', 'PK'], ['Status'], ['VeterinarioId', 'FK'],
+  ['LaboratorioId', 'FK']]);
+const exameInsumo = entidade('EXAME_INSUMO', 'A', 950, [['TipoExameId', 'PK, FK'], ['InsumoId', 'PK, FK'],
+  ['QuantidadeConsumida']]);
+const template = entidade('TEMPLATE_LAUDO', 'C', 950, [['Id', 'PK'], ['Conteudo'], ['Estrutura (JSON)'], ['Versao'],
+  ['TipoExameId', 'FK']]);
+const tutor = entidade('TUTOR', 'A', 1290, [['Id', 'PK'], ['Nome'], ['Telefone'], ['LaboratorioId', 'FK']]);
+const solic = entidade('SOLICITACAO', 'B', 1290, [['Id', 'PK'], ['CodigoPublico', 'UK'], ['Status'], ['MetodoEntrada'],
+  ['DataEstimadaConclusao'], ['PacienteId', 'FK'], ['VetSolicitanteId', 'FK'], ['TipoExameId', 'FK'],
+  ['CriadoPorId', 'FK'], ['LaboratorioId', 'FK']]);
+const vetSol = entidade('VET_SOLICITANTE', 'C', 1290, [['Id', 'PK'], ['Nome'], ['CrmvNumero, CrmvEstado'],
+  ['LaboratorioId', 'FK']]);
+const paciente = entidade('PACIENTE', 'A', 1610, [['Id', 'PK'], ['Nome'], ['Especie, Raca, Sexo'], ['Idade, PesoKg'],
+  ['TutorId', 'FK'], ['LaboratorioId', 'FK']]);
+const laudo = entidade('LAUDO', 'B', 1910, [['Id', 'PK'], ['Conteudo'], ['Estrutura (JSON)'], ['EmitidoEm'],
+  ['ResponsavelTecnico'], ['SolicitacaoId', 'FK, UK']]);
+const hist = entidade('HISTORICO_STATUS', 'C', 1910, [['Id', 'PK'], ['StatusAnterior'], ['StatusNovo'], ['Observacao'],
+  ['AlteradoEm'], ['SolicitacaoId', 'FK']]);
+
+relacao([[usuario.cx, usuario.y], [usuario.cx, 42], [convite.cx, 42], [convite.cx, convite.y]], 'um', 'muitos',
+  'gera (administrador)', 853, 26, 'middle');
+relacao([[convite.dir, 190], [labo.x, 190]], 'zero-um', 'zero-um', 'origina', 559, 174, 'middle');
+relacao([[labo.dir, 190], [usuario.x, 190]], 'zero-um', 'muitos', 'possui', 1147, 148, 'middle');
+el('text', { class: 'rel', x: 1147, y: 174, 'text-anchor': 'middle' }, 'conta');
+relacao([[664, labo.base], [664, 497], [insumo.cx, 497], [insumo.cx, insumo.y]], 'um', 'muitos', 'estoca', 500, 484, 'end');
+relacao([[labo.cx, labo.base], [tipo.cx, tipo.y]], 'um', 'muitos', 'oferece', 870, 538);
+relacao([[1043, labo.base], [1043, 497], [1328, 497], [1328, vinculo.y]], 'um', 'muitos', 'aprova', 1225, 484, 'end');
+relacao([[usuario.cx, usuario.base], [usuario.cx, vinculo.y]], 'um', 'muitos', 'solicita (veterinário)', 1458, 522);
+relacao([[insumo.cx, insumo.base], [exameInsumo.cx, exameInsumo.y]], 'um', 'muitos', 'compõe', 282, 912);
+relacao([[683, tipo.base], [683, 1050], [exameInsumo.dir, 1050]], 'um', 'muitos', 'consome', 540, 1036);
+relacao([[1025, tipo.base], [1025, 1090], [template.x, 1090]], 'um', 'muitos', 'possui', 1075, 1076);
+relacao([[tipo.cx, tipo.base], [solic.cx, solic.y]], 'um', 'muitos', 'classifica', 870, 1250);
+relacao([[vetSol.x, 1367], [solic.dir, 1367]], 'um', 'muitos', 'solicita', 1147, 1352, 'middle');
+relacao([[tutor.cx, tutor.base], [paciente.cx, paciente.y]], 'um', 'muitos', 'é responsável', 282, 1585);
+relacao([[paciente.x + LARG, 1690], [solic.x, 1690]], 'um', 'muitos', 'refere-se', 560, 1676, 'middle');
+relacao([[solic.cx, solic.base], [laudo.cx, laudo.y]], 'um', 'zero-um', 'resulta em', 870, 1856);
+relacao([[solic.dir, 1700], [hist.cx, 1700], [hist.cx, hist.y]], 'um', 'muitos', 'registra', 1225, 1686);
+</script>
+</body>
+</html>

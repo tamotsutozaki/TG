@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Diagrama de casos de uso</title>
+<!-- Fonte do diagrama-casos-uso.png: renderizado por monografia/diagramas/renderizar.py -->
+<style>
+  body { margin: 0; background: #fff; }
+  text { font-family: Arial, Helvetica, sans-serif; fill: #222; }
+  .caso { font-size: 43px; text-anchor: middle; }
+  .ator { font-size: 46px; font-weight: bold; text-anchor: middle; paint-order: stroke; stroke: #fff; stroke-width: 12px; stroke-linejoin: round; }
+  .titulo { font-size: 50px; font-weight: bold; }
+  .estereotipo { font-size: 38px; font-style: italic; fill: #333; }
+</style>
+</head>
+<body>
+<svg id="diagrama" xmlns="http://www.w3.org/2000/svg" width="3000" height="3290" viewBox="0 0 3000 3290"></svg>
+<script>
+const NS = 'http://www.w3.org/2000/svg';
+const svg = document.getElementById('diagrama');
+function el(tag, attrs, texto) {
+  const e = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  if (texto !== undefined) e.textContent = texto;
+  svg.appendChild(e);
+  return e;
+}
+const RX = 365, RY = 86;
+function caso(cx, cy, linhas) {
+  el('ellipse', { cx, cy, rx: RX, ry: RY, fill: '#fff', stroke: '#222', 'stroke-width': 4 });
+  const y0 = cy - (linhas.length - 1) * 27 + 15;
+  linhas.forEach((l, i) => el('text', { class: 'caso', x: cx, y: y0 + i * 54 }, l));
+  return { cx, cy, esq: [cx - RX, cy], dir: [cx + RX, cy], topo: [cx, cy - RY], base: [cx, cy + RY] };
+}
+function ator(x, yCabeca, nome) {
+  const g = { fill: 'none', stroke: '#111', 'stroke-width': 5 };
+  el('circle', { cx: x, cy: yCabeca, r: 41, ...g });
+  el('line', { x1: x, y1: yCabeca + 41, x2: x, y2: yCabeca + 175, ...g });
+  el('line', { x1: x - 65, y1: yCabeca + 90, x2: x + 65, y2: yCabeca + 90, ...g });
+  el('line', { x1: x, y1: yCabeca + 175, x2: x - 50, y2: yCabeca + 265, ...g });
+  el('line', { x1: x, y1: yCabeca + 175, x2: x + 50, y2: yCabeca + 265, ...g });
+  nome.forEach((n, i) => el('text', { class: 'ator', x, y: yCabeca + 330 + i * 56 }, n));
+  return [x, yCabeca + 90];
+}
+function liga(a, b) {
+  el('line', { x1: a[0], y1: a[1], x2: b[0], y2: b[1], stroke: '#222', 'stroke-width': 3 });
+}
+function tracejada(a, b, rotulo, rx, ry) {
+  el('line', { x1: a[0], y1: a[1], x2: b[0], y2: b[1], stroke: '#222', 'stroke-width': 3,
+               'stroke-dasharray': '16 12', 'marker-end': 'url(#seta)' });
+  el('text', { class: 'estereotipo', x: rx, y: ry }, rotulo);
+}
+
+const defs = el('defs', {});
+const m = document.createElementNS(NS, 'marker');
+Object.entries({ id: 'seta', viewBox: '0 0 12 12', refX: 11, refY: 6, markerWidth: 9, markerHeight: 9,
+                 orient: 'auto-start-reverse' }).forEach(([k, v]) => m.setAttribute(k, v));
+const p = document.createElementNS(NS, 'path');
+p.setAttribute('d', 'M0,0 L11,6 L0,12'); p.setAttribute('fill', 'none'); p.setAttribute('stroke', '#222');
+p.setAttribute('stroke-width', 1.6);
+m.appendChild(p); defs.appendChild(m);
+
+// Limite do sistema
+el('rect', { x: 495, y: 45, width: 1800, height: 3195, rx: 16, fill: '#f8f8f8', stroke: '#444', 'stroke-width': 5 });
+el('text', { class: 'titulo', x: 545, y: 120 }, 'LabPat');
+
+// Casos de uso do administrador e do laboratório (coluna da esquerda)
+const XE = 900;
+const convites = caso(XE, 215, ['Gerar e revogar', 'convites']);
+const contas = caso(XE, 437, ['Ativar e desativar', 'contas']);
+const cadastrar = caso(XE, 707, ['Cadastrar laboratório', 'por convite']);
+const tipos = caso(XE, 917, ['Manter tipos de exame', 'e modelos de laudo']);
+const painel = caso(XE, 1127, ['Consultar o painel', '(dashboard)']);
+const insumos = caso(XE, 1817, ['Controlar insumos', 'e estoque']);
+const vinculos = caso(XE, 2028, ['Aprovar ou recusar', 'vínculos']);
+const status = caso(XE, 2238, ['Atualizar status', 'da solicitação']);
+const corrigir = caso(XE, 2450, ['Corrigir dados', 'da solicitação']);
+const recusar = caso(XE, 2660, ['Recusar amostra, cancelar', 'ou reabrir solicitação']);
+const laudo = caso(XE, 2870, ['Emitir laudo']);
+const descontar = caso(1690, 3110, ['Descontar insumos', 'do estoque']);
+
+// Casos de uso do veterinário e do tutor (coluna da direita)
+const XD = 1832;
+const conta = caso(XD, 275, ['Criar conta de', 'veterinário']);
+const pedir = caso(XD, 500, ['Solicitar vínculo', 'com laboratório']);
+const extrair = caso(XD, 900, ['Extrair dados da guia', 'com IA']);
+const registrar = caso(XD, 1290, ['Registrar solicitação', 'de exame']);
+const acompanhar = caso(XD, 1590, ['Acompanhar solicitações', 'e baixar laudo (PDF)']);
+const consultar = caso(XD, 2310, ['Consultar status', 'por código']);
+
+// Atores
+const admin = ator(210, 145, ['Administrador']);
+const lab = ator(210, 1290, ['Laboratório', '(patologista)']);
+const vet = ator(2715, 1200, ['Médico(a)', 'veterinário(a)']);
+const tutor = ator(2715, 2215, ['Tutor']);
+for (const c of [convites, contas]) liga([admin[0] + 65, admin[1]], c.esq);
+for (const c of [cadastrar, tipos, painel, insumos, vinculos, status, corrigir, recusar, laudo])
+  liga([lab[0] + 65, lab[1] + 5], c.esq);
+liga([lab[0] + 65, lab[1] + 5], registrar.esq);
+liga([lab[0] + 65, lab[1] + 5], acompanhar.esq);
+for (const c of [conta, pedir, registrar, acompanhar]) liga([vet[0] - 65, vet[1]], c.dir);
+liga([tutor[0] - 65, tutor[1]], consultar.dir);
+
+// Sistema externo
+el('rect', { x: 2505, y: 708, width: 420, height: 174, rx: 10, fill: '#fff3e0', stroke: '#ef6c00', 'stroke-width': 4 });
+el('text', { class: 'estereotipo', x: 2715, y: 775, 'text-anchor': 'middle' }, '«sistema»');
+el('text', { class: 'ator', x: 2715, y: 835 }, 'Google Gemini');
+liga(extrair.dir, [2505, 795]);
+
+// Relacionamentos entre casos de uso
+tracejada(extrair.base, [XD, registrar.topo[1] - 4], '«extend»', XD + 25, 1110);
+tracejada([laudo.cx + 250, laudo.cy + 62], [descontar.cx - 260, descontar.cy - 60], '«include»', 1330, 2950);
+</script>
+</body>
+</html>

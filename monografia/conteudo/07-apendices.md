@@ -1,32 +1,44 @@
 # APÊNDICE A – Questionário de avaliação
 
-O questionário a seguir será aplicado por meio do Google Forms a patologistas e médicos veterinários, após o uso do sistema. A primeira página do formulário apresenta o objetivo da pesquisa e pede o consentimento do participante: a participação é voluntária e anônima, nenhum dado que identifique o respondente é coletado, e as respostas serão utilizadas exclusivamente para fins acadêmicos.
+O questionário a seguir foi respondido pela patologista colaboradora após o uso do sistema, em um formulário editável. A primeira parte apresenta o objetivo da pesquisa e pede o consentimento da participante: a participação é voluntária, as respostas são citadas sem identificá-la e utilizadas exclusivamente para fins acadêmicos, e nenhum dado de pacientes, tutores ou veterinários é publicado.
 
-**Seção 1 – Perfil do participante**
+**Seção 1 – Perfil e rotina do laboratório**
 
 - Qual é a sua função? (patologista veterinário; médico veterinário clínico ou solicitante; outra)
 - Há quanto tempo atua na área? (menos de 2 anos; de 2 a 5 anos; de 6 a 10 anos; mais de 10 anos)
-- Como as solicitações de exame são enviadas ou recebidas hoje? (aplicativo de mensagens; e-mail; guia em papel; sistema próprio; outra forma)
-- Quantos exames, em média, envia ou recebe por semana? (até 10; de 11 a 30; de 31 a 100; mais de 100)
+- Antes do LabPat, como as solicitações chegavam? (aplicativo de mensagens; e-mail; guia em papel; sistema próprio; outra forma)
+- Onde as solicitações e o andamento eram registrados? (caderno ou papel; planilha; outro sistema; não havia registro centralizado; outro)
+- Quantos exames o laboratório recebe por semana, em média? (até 10; de 11 a 30; de 31 a 100; mais de 100)
+- Quais exames são os mais frequentes?
+- Como o estoque de insumos era controlado antes do LabPat?
 
-**Seção 2 – Afirmações (1 = discordo totalmente; 2 = discordo; 3 = indiferente; 4 = concordo; 5 = concordo totalmente)**
+**Seção 2 – Tempo e esforço: antes e com o LabPat**
+
+Tempo médio, em minutos, no processo anterior e com o LabPat, para: registrar uma solicitação por digitação manual; registrar uma solicitação a partir da foto ou do PDF da guia; redigir o laudo de um hemograma; redigir o laudo de um bioquímico ou de uma urinálise; localizar uma solicitação e informar o andamento; e conferir o estoque de insumos. Em seguida:
+
+- Por semana, quantas vezes veterinários ou tutores entravam em contato para perguntar sobre o andamento de um exame? Isso mudou durante o uso do LabPat?
+- Comparando com o processo anterior, quanto tempo você estima que economiza por exame ou por semana?
+- A extração por IA acertou os dados? Quantos campos precisou corrigir, em média?
+
+**Seção 3 – Afirmações (1 = discordo totalmente; 2 = discordo; 3 = indiferente; 4 = concordo; 5 = concordo totalmente)**
 
 Utilidade percebida:
 
-- U1. O sistema reduziria o tempo gasto para abrir e organizar solicitações de exame.
-- U2. As informações das solicitações ficam mais completas e padronizadas do que no processo atual.
-- U3. O controle de estoque integrado aos exames seria útil na rotina do laboratório.
+- U1. O sistema reduz o tempo gasto para abrir e organizar solicitações de exame.
+- U2. As informações das solicitações ficam mais completas e padronizadas do que no processo anterior.
+- U3. O controle de estoque integrado aos exames é útil na rotina do laboratório.
 - U4. O laudo em PDF, com os dados do laboratório e do responsável técnico, atende às necessidades da rotina.
+- U5. Os exames já cadastrados, com campos e valores de referência, agilizam a emissão do laudo.
 
 Facilidade de uso percebida:
 
 - F1. Foi fácil aprender a usar o sistema.
 - F2. As telas são claras e as ações estão onde eu esperava encontrá-las.
-- F3. Consigo usar o sistema no celular sem dificuldade.
+- F3. O painel mostra com clareza o que precisa ser feito no dia.
 
 Entrada por inteligência artificial:
 
-- I1. O preenchimento automático a partir da foto ou do PDF da guia reduziria a digitação.
+- I1. O preenchimento automático a partir da foto ou do PDF da guia reduz a digitação.
 - I2. Os dados preenchidos pela IA estavam corretos ou exigiram poucas correções.
 - I3. Eu usaria a opção de enviar a solicitação por áudio.
 
@@ -40,10 +52,11 @@ Intenção de uso:
 - N1. Eu usaria o sistema no meu dia a dia.
 - N2. Eu recomendaria o sistema a outros profissionais.
 
-**Seção 3 – Perguntas abertas**
+**Seção 4 – Perguntas abertas**
 
+- Das melhorias implementadas a partir dos seus apontamentos, quais fizeram mais diferença? Por quê?
 - O que mais ajudou no uso do sistema?
-- O que dificultou ou poderia ser melhorado?
+- O que dificultou ou ainda poderia ser melhorado?
 - Há alguma funcionalidade que você sentiu falta?
 
 # APÊNDICE B – Roteiro de testes funcionais
@@ -53,10 +66,10 @@ Foi elaborado um roteiro de 52 passos, organizados em 11 partes, para a verifica
 {{quadro id="roteiro" titulo="Partes do roteiro de testes funcionais" fonte="Elaborado pelo autor (2026)." larguras="5,11"}}
 | Parte | O que verifica |
 | 1. Administrador e convites | Geração, cópia, revogação e expiração de convites |
-| 2. Cadastro do laboratório | Cadastro pelo link, validação do CNPJ e uso único do convite |
-| 3. Configuração do laboratório | Tipos de exame, modelos de laudo, insumos e estoque |
+| 2. Cadastro do laboratório | Cadastro pelo link, busca da UF, validação do CNPJ e uso único do convite |
+| 3. Configuração do laboratório | Exames padrão, ajuste do modelo estruturado, tipos de exame próprios, modelos de laudo, insumos e estoque |
 | 4. Conta e vínculo do veterinário | Criação da conta, busca de laboratórios, pedido e aprovação do vínculo |
-| 5. Solicitações, laudo e consulta | Solicitação manual e por IA, status, laudo, PDF, desconto de estoque e consulta pública |
+| 5. Solicitações, laudo e consulta | Solicitação manual e por IA, correção dos dados, status, laudo estruturado, PDF, desconto de estoque, painel, recusa de amostra, cancelamento, reabertura e consulta pública |
 | 6. Dois laboratórios | Isolamento dos dados entre laboratórios |
 | 7. Desfazer vínculo | Perda de acesso e leitura do que o veterinário enviou |
 | 8. Perfil e senha | Edição dos dados, troca do responsável técnico e troca de senha |
@@ -65,7 +78,7 @@ Foi elaborado um roteiro de 52 passos, organizados em 11 partes, para a verifica
 | 11. Celular | Uso das telas em um celular |
 {{/quadro}}
 
-Na execução automatizada do roteiro na versão final do sistema, todos os 52 passos foram aprovados, em 53 casos de teste, como mostra a @tab:testes-interface.
+Na execução automatizada do roteiro na versão final do sistema, os 52 passos, executados como 53 casos de teste, foram aprovados, como mostra a @tab:testes-interface.
 
 # APÊNDICE C – Material utilizado na avaliação da extração
 
