@@ -42,6 +42,11 @@ export class SolicitacaoService {
     return this.http.post<SolicitacaoDetalhadaDto>(`${this.url}/${id}/cancelar`, { motivo });
   }
 
+  // Desfaz o cancelamento: volta ao status anterior (motivo no histórico)
+  reabrir(id: number, motivo: string) {
+    return this.http.post<SolicitacaoDetalhadaDto>(`${this.url}/${id}/reabrir`, { motivo });
+  }
+
   consultaPublica(codigo: string) {
     return this.http.get<ConsultaPublicaDto>(`${this.url}/consulta/${codigo}`);
   }

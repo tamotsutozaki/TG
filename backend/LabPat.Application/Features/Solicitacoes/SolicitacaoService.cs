@@ -219,6 +219,30 @@ public class SolicitacaoService(
         return ToDetalhadoDto(solicitacao);
     }
 
+    /// <summary>
+    /// Reabre uma solicitação cancelada (cancelamento por engano, tutor mudou de ideia):
+    /// volta ao status anterior ao cancelamento, com o mesmo código, e registra o motivo.
+    /// </summary>
+    public async Task<SolicitacaoDetalhadaDto?> ReabrirAsync(int id, MotivoInput input)
+    {
+        var solicitacao = await solicitacaoRepository.GetByIdComDetalhesAsync(id);
+        if (solicitacao is null) return null;
+
+        if (solicitacao.Status != StatusSolicitacao.Cancelado)
+            throw new RegraNegocioException("Só é possível reabrir uma solicitação cancelada.");
+
+        var cancelamento = solicitacao.Historico
+            .Where(h => h.StatusNovo == StatusSolicitacao.Cancelado)
+            .OrderByDescending(h => h.AlteradoEm)
+            .FirstOrDefault();
+        var anterior = cancelamento?.StatusAnterior ?? StatusSolicitacao.Solicitado;
+
+        var motivo = Motivo(input);
+        MudarStatus(solicitacao, anterior, $"Reaberta: {motivo}");
+        await unitOfWork.CommitAsync();
+        return ToDetalhadoDto(solicitacao);
+    }
+
     private static string Motivo(MotivoInput input)
     {
         var motivo = Validacao.Obrigatorio(input?.Motivo, "o motivo");

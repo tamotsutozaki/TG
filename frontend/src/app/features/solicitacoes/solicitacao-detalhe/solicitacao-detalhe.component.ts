@@ -198,6 +198,26 @@ export class SolicitacaoDetalheComponent implements OnInit {
     });
   }
 
+  get podeReabrir(): boolean {
+    return this.isPatologista && this.solicitacao?.status === 'Cancelado';
+  }
+
+  reabrir() {
+    if (!this.solicitacao) return;
+    pedirMotivo(this.dialog, {
+      titulo: 'Reabrir solicitação',
+      mensagem: 'A solicitação volta ao status em que estava antes do cancelamento, com o mesmo código.',
+      rotulo: 'Motivo da reabertura',
+      confirmar: 'Reabrir solicitação'
+    }).subscribe(motivo => {
+      if (!motivo || !this.solicitacao) return;
+      this.solicitacaoService.reabrir(this.solicitacao.id, motivo).subscribe({
+        next: s => this.aposMudarStatus(s, 'Solicitação reaberta.'),
+        error: e => this.snack.open(mensagemErro(e, 'Não foi possível reabrir a solicitação.'), 'OK', { duration: 5000 })
+      });
+    });
+  }
+
   private aposMudarStatus(s: SolicitacaoDetalhadaDto, aviso: string) {
     this.solicitacao = s;
     this.mostrarFormLaudo = false;

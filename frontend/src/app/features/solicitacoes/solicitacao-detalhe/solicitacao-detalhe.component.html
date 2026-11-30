@@ -32,6 +32,11 @@
             <strong>Solicitação cancelada em {{ cancelamento.alteradoEm | date:'dd/MM/yyyy HH:mm' }}</strong>
             <span>Motivo: {{ motivoCancelamento() }}</span>
           </div>
+          @if (podeReabrir) {
+            <button mat-stroked-button color="primary" class="btn-reabrir" (click)="reabrir()">
+              <mat-icon>restore</mat-icon> Reabrir solicitação
+            </button>
+          }
         </div>
       } @else if (motivoRecusa) {
         <div class="aviso-status recusa">

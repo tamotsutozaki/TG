@@ -61,6 +61,15 @@ public class SolicitacoesController(ISolicitacaoService solicitacaoService) : Co
         return updated is null ? NotFound() : Ok(updated);
     }
 
+    // Desfaz o cancelamento: volta ao status em que estava antes de cancelar
+    [HttpPost("{id:int}/reabrir")]
+    [Authorize(Roles = "Patologista")]
+    public async Task<IActionResult> Reabrir(int id, [FromBody] MotivoInput input)
+    {
+        var updated = await solicitacaoService.ReabrirAsync(id, input);
+        return updated is null ? NotFound() : Ok(updated);
+    }
+
     [HttpGet("consulta/{codigo}")]
     [AllowAnonymous]
     public async Task<IActionResult> ConsultaPublica(string codigo)

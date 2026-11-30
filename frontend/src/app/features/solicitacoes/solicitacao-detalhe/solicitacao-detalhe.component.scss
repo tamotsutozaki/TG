@@ -167,3 +167,5 @@ app-laudo-estruturado + .acoes-laudo { margin-top: 16px; }
 }
 .status-timeline.cancelada { opacity: .6; }
 .acoes-status { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; margin-top: 12px; }
+.btn-reabrir { margin-left: auto; align-self: center; flex: none; }
+@media (max-width: 600px) { .aviso-status { flex-wrap: wrap; } .btn-reabrir { margin-left: 0; } }

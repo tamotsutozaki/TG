@@ -627,6 +627,20 @@ def recusa_e_cancelamento(janelas):
     abrir_solicitacao(vet, "Bidu")
     expect(vet.locator(".aviso-status")).to_contain_text("Tutor desistiu do exame")
     expect(botao(vet, "Cancelar solicitação")).to_have_count(0)
+    expect(botao(vet, "Reabrir solicitação")).to_have_count(0)
+
+    # Cancelada por engano: o laboratório reabre e ela volta ao status anterior, com o mesmo código
+    abrir_solicitacao(pg, "Bidu")
+    codigo = pg.locator(".page-header h2 code").inner_text()
+    botao(pg, "Reabrir solicitação").click()
+    campo(dialogo(pg), "Motivo da reabertura").fill("Cancelada por engano")
+    botao(dialogo(pg), "Reabrir solicitação").click()
+    expect(aviso(pg)).to_contain_text("Solicitação reaberta.")
+    expect(pg.locator(".page-header .status-chip")).to_have_text("Solicitado")
+    expect(pg.locator(".page-header h2 code")).to_have_text(codigo)
+    expect(pg.locator(".aviso-status")).to_have_count(0)
+    expect(pg.locator(".historico-item").last).to_contain_text("Reaberta: Cancelada por engano")
+    expect(botao(pg, "Cancelar solicitação")).to_be_visible()
 
 
 # ═══ Parte 6 — Dois laboratórios ═════════════════════════════════════════════
