@@ -66,7 +66,9 @@ public class SolicitacaoRepository(AppDbContext context)
             .Include(s => s.TipoExame)
             .Include(s => s.Paciente)
             .Include(s => s.VetSolicitante)
-            .Include(s => s.Laboratorio);
+            .Include(s => s.Laboratorio)
+            .Include(s => s.Laudo)
+            .Include(s => s.Historico);
 
     private static IQueryable<Solicitacao> ComDetalhes(IQueryable<Solicitacao> consulta) =>
         consulta

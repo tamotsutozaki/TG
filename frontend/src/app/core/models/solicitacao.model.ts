@@ -17,6 +17,11 @@ export interface SolicitacaoDto {
   laboratorioNome: string;
   dataCriacao: string;
   dataEstimadaConclusao: string | null;
+  pacienteEspecie: string;
+  dataConclusao: string | null;
+  laudoId: number | null;
+  /** Desde quando está no status atual (última mudança ou criação) */
+  statusDesde: string | null;
 }
 
 export interface SolicitacaoDetalhadaDto {

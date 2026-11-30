@@ -12,6 +12,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { SolicitacaoService } from '../../../core/services/solicitacao.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { SolicitacaoDto } from '../../../core/models/solicitacao.model';
+import { prazoVencido, prontaParaLaudo, venceHoje } from '../../../shared/prazos';
 
 @Component({
   selector: 'app-solicitacoes-list',
@@ -33,6 +34,8 @@ export class SolicitacoesListComponent implements OnInit {
     { valor: '', rotulo: 'Todas' },
     { valor: 'andamento', rotulo: 'Em andamento' },
     { valor: 'vencidos', rotulo: 'Prazo vencido' },
+    { valor: 'hoje', rotulo: 'Vence hoje' },
+    { valor: 'laudo', rotulo: 'Prontas para laudo' },
     { valor: 'Solicitado', rotulo: 'Solicitado' },
     { valor: 'AguardandoAmostra', rotulo: 'Aguardando Amostra' },
     { valor: 'AmostraRecebida', rotulo: 'Amostra Recebida' },
@@ -74,15 +77,13 @@ export class SolicitacoesListComponent implements OnInit {
   }
 
   private aplicarFiltro() {
-    const hoje = new Date();
-    hoje.setHours(0, 0, 0, 0);
-    // "Prazo vencido" com a mesma regra do dashboard
-    const vencida = (s: SolicitacaoDto) => s.status !== 'Concluido'
-      && s.dataEstimadaConclusao != null && new Date(s.dataEstimadaConclusao) < hoje;
+    // Mesmas regras do dashboard (shared/prazos)
     const regra: Record<string, (s: SolicitacaoDto) => boolean> = {
       '': () => true,
       andamento: s => s.status !== 'Concluido',
-      vencidos: vencida
+      vencidos: prazoVencido,
+      hoje: venceHoje,
+      laudo: prontaParaLaudo
     };
     const passa = regra[this.filtro] ?? ((s: SolicitacaoDto) => s.status === this.filtro);
     this.filtradas = this.solicitacoes.filter(passa);

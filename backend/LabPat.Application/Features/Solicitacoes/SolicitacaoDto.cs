@@ -11,7 +11,12 @@ public record SolicitacaoDto(
     string VetSolicitanteNome,
     string LaboratorioNome,
     DateTime DataCriacao,
-    DateTime? DataEstimadaConclusao);
+    DateTime? DataEstimadaConclusao,
+    // Para o dashboard: espécie, conclusão, laudo (PDF) e desde quando está no status atual
+    string PacienteEspecie = "",
+    DateTime? DataConclusao = null,
+    int? LaudoId = null,
+    DateTime? StatusDesde = null);
 
 public record SolicitacaoDetalhadaDto(
     int Id,

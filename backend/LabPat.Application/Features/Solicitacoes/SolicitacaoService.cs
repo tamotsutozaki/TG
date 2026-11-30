@@ -307,12 +307,17 @@ public class SolicitacaoService(
             s.Paciente?.Nome ?? string.Empty,
             s.VetSolicitante?.Nome ?? string.Empty,
             s.Laboratorio?.Nome ?? string.Empty,
-            s.CriadoEm, s.DataEstimadaConclusao);
+            s.CriadoEm, s.DataEstimadaConclusao,
+            s.Paciente?.Especie ?? string.Empty,
+            s.DataConclusao,
+            s.Laudo?.Id,
+            // Última mudança de status (ou a criação, se ainda não mudou)
+            s.Historico.Count > 0 ? s.Historico.Max(h => h.AlteradoEm) : s.CriadoEm);
 
     private static SolicitacaoDto ToDto(
         Solicitacao s, string tipoNome, string pacienteNome, string vetNome, string laboratorioNome) =>
         new(s.Id, s.CodigoPublico, s.Status, tipoNome, pacienteNome, vetNome, laboratorioNome,
-            s.CriadoEm, s.DataEstimadaConclusao);
+            s.CriadoEm, s.DataEstimadaConclusao, s.Paciente?.Especie ?? string.Empty, StatusDesde: s.CriadoEm);
 
     private static SolicitacaoDetalhadaDto ToDetalhadoDto(Solicitacao s) =>
         new(s.Id, s.CodigoPublico, s.Status, s.MetodoEntrada,

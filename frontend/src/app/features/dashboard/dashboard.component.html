@@ -1,111 +1,158 @@
 <div class="page-header">
-  <h2>Dashboard</h2>
+  <div>
+    <h2>Dashboard</h2>
+    <span class="data-hoje">{{ hoje | date:"EEEE, d 'de' MMMM":undefined:'pt-BR' }}</span>
+  </div>
+  <button mat-raised-button color="primary" routerLink="/solicitacoes/nova">
+    <mat-icon>add</mat-icon> Nova Solicitação
+  </button>
 </div>
 
 @if (loading) {
   <div class="loading-center"><mat-spinner diameter="48"></mat-spinner></div>
 } @else {
 
-  <!-- Resumo geral -->
-  <div class="resumo-grid">
-    <mat-card class="resumo-card total clicavel" role="link" tabindex="0" aria-label="Ver todas as solicitações"
-      (click)="verSolicitacoes('')" (keydown.enter)="verSolicitacoes('')">
-      <mat-icon>assignment</mat-icon>
-      <div class="resumo-num">{{ total }}</div>
-      <div class="resumo-label">Solicitações</div>
-    </mat-card>
-    <mat-card class="resumo-card andamento clicavel" role="link" tabindex="0" aria-label="Ver solicitações em andamento"
-      (click)="verSolicitacoes('andamento')" (keydown.enter)="verSolicitacoes('andamento')">
-      <mat-icon>pending_actions</mat-icon>
-      <div class="resumo-num">{{ emAndamento }}</div>
-      <div class="resumo-label">Em andamento</div>
-    </mat-card>
-    <mat-card class="resumo-card concluido clicavel" role="link" tabindex="0" aria-label="Ver solicitações concluídas"
-      (click)="verSolicitacoes('Concluido')" (keydown.enter)="verSolicitacoes('Concluido')">
-      <mat-icon>task_alt</mat-icon>
-      <div class="resumo-num">{{ concluidos }}</div>
-      <div class="resumo-label">Concluídos</div>
-    </mat-card>
-    <mat-card class="resumo-card alerta clicavel" [class.vazio]="prazosVencidos.length === 0" role="link" tabindex="0"
-      aria-label="Ver solicitações com prazo vencido"
-      (click)="verSolicitacoes('vencidos')" (keydown.enter)="verSolicitacoes('vencidos')">
-      <mat-icon>schedule</mat-icon>
-      <div class="resumo-num">{{ prazosVencidos.length }}</div>
-      <div class="resumo-label">Prazos vencidos</div>
-    </mat-card>
-  </div>
+  <!-- Alertas: só aparecem quando há algo a resolver -->
+  @if (temAlertas) {
+    <div class="alertas" role="list" aria-label="Alertas">
+      @if (vencidas.length) {
+        <button class="alerta critico" role="listitem" (click)="verSolicitacoes('vencidos')">
+          <mat-icon>event_busy</mat-icon>
+          <span><strong>{{ vencidas.length }}</strong> {{ vencidas.length === 1 ? 'prazo vencido' : 'prazos vencidos' }}</span>
+        </button>
+      }
+      @if (vencemHoje.length) {
+        <button class="alerta atencao" role="listitem" (click)="verSolicitacoes('hoje')">
+          <mat-icon>schedule</mat-icon>
+          <span><strong>{{ vencemHoje.length }}</strong> {{ vencemHoje.length === 1 ? 'vence hoje' : 'vencem hoje' }}</span>
+        </button>
+      }
+      @if (estoqueBaixo.length) {
+        <button class="alerta atencao" role="listitem" (click)="irPara('/insumos')" [matTooltip]="nomesEstoque()">
+          <mat-icon>inventory_2</mat-icon>
+          <span>Estoque baixo: <strong>{{ nomesEstoque() }}</strong></span>
+        </button>
+      }
+      @if (vinculosPendentes.length) {
+        <button class="alerta info" role="listitem" (click)="irPara('/veterinarios')">
+          <mat-icon>person_add</mat-icon>
+          <span><strong>{{ vinculosPendentes.length }}</strong>
+            {{ vinculosPendentes.length === 1 ? 'veterinário pedindo vínculo' : 'veterinários pedindo vínculo' }}</span>
+        </button>
+      }
+    </div>
+  } @else {
+    <p class="tudo-em-dia"><mat-icon>check_circle</mat-icon>
+      Tudo em dia: nenhum prazo vencido, estoque acima do mínimo e nenhum pedido de vínculo.</p>
+  }
 
-  <!-- Solicitações por status -->
-  <mat-card class="secao">
-    <mat-card-header>
-      <mat-card-title>Solicitações por status</mat-card-title>
-    </mat-card-header>
-    <mat-card-content>
-      <div class="status-grid">
-        @for (s of porStatus; track s.status) {
-          <div class="status-item clicavel" role="link" tabindex="0" [attr.aria-label]="'Ver solicitações: ' + s.label"
-               (click)="verSolicitacoes(s.status)" (keydown.enter)="verSolicitacoes(s.status)">
-            <mat-icon>{{ s.icon }}</mat-icon>
-            <div class="status-num">{{ s.total }}</div>
-            <div class="status-label">{{ s.label }}</div>
+  <div class="grade">
+    <!-- O que fazer agora: solicitações em andamento agrupadas pela próxima ação -->
+    <mat-card class="fila">
+      <mat-card-header>
+        <mat-card-title>O que fazer agora</mat-card-title>
+        <mat-card-subtitle>{{ emAndamento }} {{ emAndamento === 1 ? 'solicitação em andamento' : 'solicitações em andamento' }}, da mais urgente para a menos urgente</mat-card-subtitle>
+      </mat-card-header>
+      <mat-card-content>
+        @if (fila.length === 0) {
+          <div class="vazio">
+            <mat-icon>task_alt</mat-icon>
+            <p>Nenhuma solicitação em andamento.</p>
           </div>
         }
-      </div>
-    </mat-card-content>
-  </mat-card>
-
-  <div class="grid-listas">
-    <!-- Prazos vencidos -->
-    <mat-card class="secao">
-      <mat-card-header>
-        <mat-card-title>Prazos vencidos</mat-card-title>
-        <mat-card-subtitle>Solicitações não concluídas com previsão passada</mat-card-subtitle>
-      </mat-card-header>
-      <mat-card-content>
-        @if (prazosVencidos.length === 0) {
-          <p class="vazio-msg"><mat-icon>check_circle</mat-icon> Nenhum prazo vencido.</p>
-        } @else {
-          @for (s of prazosVencidos; track s.id) {
-            <div class="lista-item clicavel" role="link" tabindex="0" (click)="abrirSolicitacao(s.id)" (keydown.enter)="abrirSolicitacao(s.id)">
-              <div>
-                <span class="item-titulo">{{ s.codigoPublico }} — {{ s.pacienteNome }}</span>
-                <span class="item-sub">{{ s.tipoExameNome }}</span>
+        @for (g of fila; track g.titulo) {
+          <section class="grupo" [attr.aria-label]="g.titulo">
+            <h3>
+              <mat-icon>{{ g.icone }}</mat-icon>
+              {{ g.titulo }} <span class="qtd">{{ g.itens.length }}</span>
+              <small>{{ g.ajuda }}</small>
+            </h3>
+            @for (s of g.itens.slice(0, limiteGrupo); track s.id) {
+              <div class="item-fila" role="link" tabindex="0"
+                   (click)="abrirSolicitacao(s.id)" (keydown.enter)="abrirSolicitacao(s.id)">
+                <div class="item-principal">
+                  <span class="paciente">{{ s.pacienteNome }}<span class="especie"> · {{ s.pacienteEspecie }}</span></span>
+                  <span class="detalhes">{{ s.tipoExameNome }} · {{ s.vetSolicitanteNome }} · <code>{{ s.codigoPublico }}</code></span>
+                </div>
+                <div class="item-lateral">
+                  @if (s.status === 'AguardandoAmostra') {
+                    <span class="desde">{{ desde(s) }}</span>
+                  }
+                  @if (prazo(s); as p) {
+                    <span class="prazo {{ p.classe }}">{{ p.texto }}</span>
+                  }
+                  <span class="acao">{{ g.acao }} <mat-icon>chevron_right</mat-icon></span>
+                </div>
               </div>
-              <span class="item-prazo">
-                <mat-icon>event_busy</mat-icon>
-                {{ s.dataEstimadaConclusao | date:'dd/MM/yyyy' }}
-              </span>
-            </div>
-          }
+            }
+            @if (g.itens.length > limiteGrupo) {
+              <button mat-button color="primary" class="ver-todas" (click)="verSolicitacoes(g.filtro)">
+                Ver todas ({{ g.itens.length }})
+              </button>
+            }
+          </section>
         }
       </mat-card-content>
     </mat-card>
 
-    <!-- Estoque baixo -->
-    <mat-card class="secao">
-      <mat-card-header>
-        <mat-card-title>Estoque baixo</mat-card-title>
-        <mat-card-subtitle>Insumos abaixo da quantidade mínima</mat-card-subtitle>
-      </mat-card-header>
-      <mat-card-content>
-        @if (estoqueBaixo.length === 0) {
-          <p class="vazio-msg"><mat-icon>check_circle</mat-icon> Estoque em dia.</p>
-        } @else {
-          @for (i of estoqueBaixo; track i.id) {
-            <div class="lista-item clicavel" role="link" tabindex="0" (click)="irPara('/insumos')" (keydown.enter)="irPara('/insumos')">
-              <div>
-                <span class="item-titulo">{{ i.nome }}</span>
-                <span class="item-sub">Mínimo: {{ i.quantidadeMinima }} {{ i.unidadeMedida }}</span>
+    <div class="coluna">
+      <!-- Ritmo do laboratório -->
+      <mat-card class="indicadores">
+        <mat-card-header>
+          <mat-card-title>Últimos {{ diasIndicadores }} dias</mat-card-title>
+        </mat-card-header>
+        <mat-card-content>
+          <div class="numeros">
+            <div class="numero">
+              <span class="valor">{{ recebidas }}</span>
+              <span class="rotulo">recebidas</span>
+            </div>
+            <div class="numero">
+              <span class="valor">{{ concluidas }}</span>
+              <span class="rotulo">concluídas</span>
+            </div>
+            <div class="numero" matTooltip="Da criação da solicitação até a emissão do laudo">
+              <span class="valor">{{ tempoMedio() }}</span>
+              <span class="rotulo">tempo médio</span>
+            </div>
+            <div class="numero" matTooltip="Laudos emitidos até a data prevista">
+              <span class="valor">{{ percentualNoPrazo === null ? '—' : percentualNoPrazo + '%' }}</span>
+              <span class="rotulo">no prazo</span>
+            </div>
+          </div>
+        </mat-card-content>
+      </mat-card>
+
+      <!-- O que já foi feito -->
+      <mat-card class="recentes">
+        <mat-card-header>
+          <mat-card-title>Concluídos recentemente</mat-card-title>
+        </mat-card-header>
+        <mat-card-content>
+          @if (concluidasRecentes.length === 0) {
+            <p class="sem-itens">Nenhum laudo emitido ainda.</p>
+          }
+          @for (s of concluidasRecentes; track s.id) {
+            <div class="item-recente" role="link" tabindex="0"
+                 (click)="abrirSolicitacao(s.id)" (keydown.enter)="abrirSolicitacao(s.id)">
+              <div class="item-principal">
+                <span class="paciente">{{ s.pacienteNome }}<span class="especie"> · {{ s.tipoExameNome }}</span></span>
+                <span class="detalhes">{{ s.dataConclusao | date:'dd/MM/yyyy HH:mm' }} · {{ s.vetSolicitanteNome }}</span>
               </div>
-              <span class="item-qtd baixo">{{ i.quantidadeAtual }} {{ i.unidadeMedida }}</span>
+              @if (s.laudoId) {
+                <button mat-icon-button (click)="baixarLaudo(s, $event)" [disabled]="baixandoLaudo === s.laudoId"
+                        [attr.aria-label]="'Baixar laudo de ' + s.pacienteNome" matTooltip="Baixar PDF do laudo">
+                  @if (baixandoLaudo === s.laudoId) { <mat-spinner diameter="18"></mat-spinner> }
+                  @else { <mat-icon>picture_as_pdf</mat-icon> }
+                </button>
+              }
             </div>
           }
-          <mat-divider class="mt-1 mb-1"></mat-divider>
-          <a mat-button color="primary" routerLink="/insumos">
-            <mat-icon>inventory_2</mat-icon> Gerenciar estoque
-          </a>
-        }
-      </mat-card-content>
-    </mat-card>
+          @if (totalSolicitacoes > 0) {
+            <button mat-button color="primary" (click)="verSolicitacoes('Concluido')">Ver todas as concluídas</button>
+          }
+        </mat-card-content>
+      </mat-card>
+    </div>
   </div>
 }

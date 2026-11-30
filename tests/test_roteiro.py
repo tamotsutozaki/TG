@@ -228,7 +228,8 @@ def test_3_1_laboratorio_entra(janelas):
     expect(pg).to_have_url(re.compile(r"/dashboard$"))
     assert itens_menu(pg) == ["Dashboard", "Solicitações", "Tipos de Exame", "Estoque", "Veterinários", "Meu perfil"]
     expect(pg.locator(".sidenav-footer .user-name")).to_have_text("Laboratório Alfa")
-    expect(pg.locator(".resumo-card.total .resumo-num")).to_have_text("0")
+    expect(pg.get_by_text("Nenhuma solicitação em andamento.")).to_be_visible()
+    expect(pg.get_by_text("Nenhum laudo emitido ainda.")).to_be_visible()
 
 
 def test_3_2_perfil_do_laboratorio(janelas, estado):
@@ -547,27 +548,44 @@ def test_5_11_consulta_publica(janelas, estado):
 
 
 def test_5_12_dashboard(janelas):
+    """Dashboard como fila de trabalho: o que fazer agora, concluídos recentes, indicadores e alertas."""
     pg = janelas.lab
     menu(pg, "Dashboard")
-    expect(pg.locator(".resumo-card.total .resumo-num")).to_have_text("5")
-    expect(pg.locator(".resumo-card.andamento .resumo-num")).to_have_text("4")
-    expect(pg.locator(".resumo-card.concluido .resumo-num")).to_have_text("1")
-    pg.locator(".resumo-card.andamento").click()
-    expect(pg).to_have_url(re.compile(r"/solicitacoes\?filtro=andamento$"))
-    expect(pg.locator("tr.mat-mdc-row")).to_have_count(4)
+    expect(pg.get_by_text("Tudo em dia")).to_be_visible()
+    novas = pg.get_by_role("region", name="Novas solicitações")
+    expect(novas.locator(".item-fila")).to_have_count(4)
+    expect(novas.locator(".item-fila").filter(has_text="Thor").first).to_contain_text("vence amanhã")
+    expect(novas.locator(".item-fila").filter(has_text="Bidu")).to_contain_text("em 3 dias")
+    numeros = pg.locator(".indicadores .numero .valor")
+    expect(numeros).to_have_text(["5", "1", re.compile(r"\d"), "100%"])
+    recentes = secao(pg, "Concluídos recentemente")
+    expect(recentes.locator(".item-recente")).to_have_count(1)
+    expect(recentes).to_contain_text("Mel")
+    with pg.expect_download() as download:
+        recentes.get_by_role("button", name="Baixar laudo de Mel").click()
+    assert download.value.suggested_filename.endswith(".pdf")
+    # Itens e atalhos levam às telas
+    novas.locator(".item-fila").filter(has_text="Bidu").click()
+    expect(pg).to_have_url(re.compile(r"/solicitacoes/\d+$"))
+    expect(pg.locator(".grid-info")).to_contain_text("Bidu")
     menu(pg, "Dashboard")
-    pg.get_by_role("link", name="Ver solicitações: Concluído").click()
+    botao(recentes, "Ver todas as concluídas").click()
+    expect(pg).to_have_url(re.compile(r"/solicitacoes\?filtro=Concluido$"))
     expect(pg.locator("tr.mat-mdc-row")).to_have_count(1)
     expect(linha(pg, "Mel")).to_be_visible()
     botao(pg, "Limpar filtro").click()
     expect(pg.locator("tr.mat-mdc-row")).to_have_count(5)
+    # Estoque abaixo do mínimo vira alerta, que leva ao estoque
     menu(pg, "Estoque")
     botao_icone(linha(pg, "Tubo EDTA"), "tune").click()
     campo(dialogo(pg), "Nova Quantidade").fill("3")
     botao(dialogo(pg), "Salvar").click()
     expect(linha(pg, "Tubo EDTA").locator(".status-chip")).to_have_text("Estoque Baixo")
     menu(pg, "Dashboard")
-    expect(secao(pg, "Estoque baixo")).to_contain_text("Tubo EDTA")
+    alerta = pg.locator(".alerta").filter(has_text="Estoque baixo")
+    expect(alerta).to_contain_text("Tubo EDTA")
+    alerta.click()
+    expect(pg).to_have_url(re.compile(r"/insumos$"))
 
 
 # ═══ Parte 6 — Dois laboratórios ═════════════════════════════════════════════
