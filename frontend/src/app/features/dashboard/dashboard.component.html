@@ -47,11 +47,11 @@
   }
 
   <div class="grade">
-    <!-- O que fazer agora: solicitações em andamento agrupadas pela próxima ação -->
+    <!-- Ativas: solicitações em andamento agrupadas pela próxima ação, da mais urgente para a menos urgente -->
     <mat-card class="fila">
       <mat-card-header>
-        <mat-card-title>O que fazer agora</mat-card-title>
-        <mat-card-subtitle>{{ emAndamento }} {{ emAndamento === 1 ? 'solicitação em andamento' : 'solicitações em andamento' }}, da mais urgente para a menos urgente</mat-card-subtitle>
+        <mat-card-title>Ativas</mat-card-title>
+        <mat-card-subtitle>{{ emAndamento }} {{ emAndamento === 1 ? 'solicitação em andamento' : 'solicitações em andamento' }}</mat-card-subtitle>
       </mat-card-header>
       <mat-card-content>
         @if (fila.length === 0) {
