@@ -35,6 +35,15 @@ public class SolicitacoesController(ISolicitacaoService solicitacaoService) : Co
         return updated is null ? NotFound() : Ok(updated);
     }
 
+    // Laboratório corrige dados que vieram errados (paciente, tutor, exame, descrição clínica)
+    [HttpPut("{id:int}")]
+    [Authorize(Roles = "Patologista")]
+    public async Task<IActionResult> Update(int id, [FromBody] UpdateSolicitacaoInput input)
+    {
+        var updated = await solicitacaoService.UpdateAsync(id, input);
+        return updated is null ? NotFound() : Ok(updated);
+    }
+
     [HttpGet("consulta/{codigo}")]
     [AllowAnonymous]
     public async Task<IActionResult> ConsultaPublica(string codigo)

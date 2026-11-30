@@ -1,7 +1,8 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { environment } from '../../../environments/environment';
-import { TipoExameDto, TipoExameDetalhadoDto, CreateTipoExameInput } from '../models/tipo-exame.model';
+import { TipoExameDto, TipoExameDetalhadoDto, CreateTipoExameInput, TemplateLaudoDto } from '../models/tipo-exame.model';
+import { EstruturaLaudo } from '../models/laudo-estruturado.model';
 
 @Injectable({ providedIn: 'root' })
 export class TipoExameService {
@@ -34,8 +35,9 @@ export class TipoExameService {
     return this.http.delete(`${this.url}/${id}`);
   }
 
-  addTemplate(id: number, conteudo: string) {
-    return this.http.post(`${this.url}/${id}/templates`, { conteudo });
+  // Exame padrão envia a estrutura (referências, unidades e textos); os demais, o texto do modelo
+  addTemplate(id: number, modelo: { conteudo?: string; estrutura?: EstruturaLaudo }) {
+    return this.http.post<TemplateLaudoDto>(`${this.url}/${id}/templates`, modelo);
   }
 
   vincularInsumo(id: number, insumoId: number, quantidadeConsumida: number) {

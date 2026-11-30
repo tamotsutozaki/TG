@@ -8,22 +8,27 @@
 
   <!-- Resumo geral -->
   <div class="resumo-grid">
-    <mat-card class="resumo-card total">
+    <mat-card class="resumo-card total clicavel" role="link" tabindex="0" aria-label="Ver todas as solicitações"
+      (click)="verSolicitacoes('')" (keydown.enter)="verSolicitacoes('')">
       <mat-icon>assignment</mat-icon>
       <div class="resumo-num">{{ total }}</div>
       <div class="resumo-label">Solicitações</div>
     </mat-card>
-    <mat-card class="resumo-card andamento">
+    <mat-card class="resumo-card andamento clicavel" role="link" tabindex="0" aria-label="Ver solicitações em andamento"
+      (click)="verSolicitacoes('andamento')" (keydown.enter)="verSolicitacoes('andamento')">
       <mat-icon>pending_actions</mat-icon>
       <div class="resumo-num">{{ emAndamento }}</div>
       <div class="resumo-label">Em andamento</div>
     </mat-card>
-    <mat-card class="resumo-card concluido">
+    <mat-card class="resumo-card concluido clicavel" role="link" tabindex="0" aria-label="Ver solicitações concluídas"
+      (click)="verSolicitacoes('Concluido')" (keydown.enter)="verSolicitacoes('Concluido')">
       <mat-icon>task_alt</mat-icon>
       <div class="resumo-num">{{ concluidos }}</div>
       <div class="resumo-label">Concluídos</div>
     </mat-card>
-    <mat-card class="resumo-card alerta" [class.vazio]="prazosVencidos.length === 0">
+    <mat-card class="resumo-card alerta clicavel" [class.vazio]="prazosVencidos.length === 0" role="link" tabindex="0"
+      aria-label="Ver solicitações com prazo vencido"
+      (click)="verSolicitacoes('vencidos')" (keydown.enter)="verSolicitacoes('vencidos')">
       <mat-icon>schedule</mat-icon>
       <div class="resumo-num">{{ prazosVencidos.length }}</div>
       <div class="resumo-label">Prazos vencidos</div>
@@ -38,7 +43,8 @@
     <mat-card-content>
       <div class="status-grid">
         @for (s of porStatus; track s.status) {
-          <div class="status-item">
+          <div class="status-item clicavel" role="link" tabindex="0" [attr.aria-label]="'Ver solicitações: ' + s.label"
+               (click)="verSolicitacoes(s.status)" (keydown.enter)="verSolicitacoes(s.status)">
             <mat-icon>{{ s.icon }}</mat-icon>
             <div class="status-num">{{ s.total }}</div>
             <div class="status-label">{{ s.label }}</div>
@@ -60,7 +66,7 @@
           <p class="vazio-msg"><mat-icon>check_circle</mat-icon> Nenhum prazo vencido.</p>
         } @else {
           @for (s of prazosVencidos; track s.id) {
-            <div class="lista-item clicavel" (click)="abrirSolicitacao(s.id)">
+            <div class="lista-item clicavel" role="link" tabindex="0" (click)="abrirSolicitacao(s.id)" (keydown.enter)="abrirSolicitacao(s.id)">
               <div>
                 <span class="item-titulo">{{ s.codigoPublico }} — {{ s.pacienteNome }}</span>
                 <span class="item-sub">{{ s.tipoExameNome }}</span>
@@ -86,7 +92,7 @@
           <p class="vazio-msg"><mat-icon>check_circle</mat-icon> Estoque em dia.</p>
         } @else {
           @for (i of estoqueBaixo; track i.id) {
-            <div class="lista-item">
+            <div class="lista-item clicavel" role="link" tabindex="0" (click)="irPara('/insumos')" (keydown.enter)="irPara('/insumos')">
               <div>
                 <span class="item-titulo">{{ i.nome }}</span>
                 <span class="item-sub">Mínimo: {{ i.quantidadeMinima }} {{ i.unidadeMedida }}</span>

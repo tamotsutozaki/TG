@@ -79,7 +79,7 @@ public class QuestPdfGenerator : IPdfGenerator
 
                 table.Cell().Text($"Nome: {data.PacienteNome}");
                 table.Cell().Text($"Espécie: {data.Especie}");
-                table.Cell().Text($"Raça: {data.Raca ?? "Não informada"}");
+                table.Cell().Text($"Raça: {(string.IsNullOrWhiteSpace(data.Raca) ? "Não informada" : data.Raca)}");
                 table.Cell().Text($"Sexo: {data.Sexo}");
                 table.Cell().Text($"Idade: {data.Idade ?? "Não informada"}");
                 table.Cell().Text($"Peso: {data.Peso ?? "Não informado"}");
@@ -93,8 +93,102 @@ public class QuestPdfGenerator : IPdfGenerator
             });
 
             col.Item().PaddingTop(16).Text("RESULTADO DO EXAME").Bold().FontSize(11).FontColor(Colors.Grey.Darken3);
-            col.Item().PaddingTop(6).Border(0.5f).BorderColor(Colors.Grey.Lighten2)
-                .Padding(10).Text(data.Conteudo).FontSize(10);
+            if (data.Estrutura is null)
+                col.Item().PaddingTop(6).Border(0.5f).BorderColor(Colors.Grey.Lighten2)
+                    .Padding(10).Text(data.Conteudo).FontSize(10);
+            else
+                col.Item().PaddingTop(4).Element(c => ComposeEstrutura(c, data.Estrutura));
+        });
+    }
+
+    // Laudo estruturado: informações do cabeçalho, uma tabela por seção (resultado, referência
+    // e unidade) e os textos fixos no final
+    private static void ComposeEstrutura(IContainer container, EstruturaLaudo e)
+    {
+        container.Column(col =>
+        {
+            foreach (var info in e.Informacoes.Where(i => i.Texto.Length > 0))
+                col.Item().Text(t =>
+                {
+                    t.Span($"{info.Rotulo}: ").SemiBold();
+                    t.Span(info.Texto);
+                });
+
+            // Seção de texto sem conteúdo (ex.: observação não preenchida) não é impressa
+            foreach (var secao in e.Secoes.Where(s => s.Tipo != TipoSecao.Texto || !string.IsNullOrWhiteSpace(s.Texto)))
+            {
+                col.Item().PaddingTop(10).Background(Colors.Grey.Lighten3).PaddingVertical(3).PaddingHorizontal(6)
+                    .Text(secao.Titulo.ToUpperInvariant()).Bold().FontSize(9.5f);
+
+                if (secao.Tipo == TipoSecao.Texto)
+                {
+                    col.Item().PaddingTop(4).PaddingHorizontal(6).Text(secao.Texto);
+                    continue;
+                }
+
+                col.Item().PaddingHorizontal(6).Element(c => ComposeTabela(c, secao));
+            }
+
+            foreach (var nota in e.Notas.Where(n => n.Texto.Length > 0))
+                col.Item().PaddingTop(10).Text(t =>
+                {
+                    t.Span($"{nota.Rotulo}: ").SemiBold();
+                    t.Span(nota.Texto);
+                });
+        });
+    }
+
+    private static void ComposeTabela(IContainer container, SecaoLaudo secao)
+    {
+        var colunas = secao.Colunas.Count;
+        // Colunas de referência e unidade só aparecem quando algum campo da seção as usa
+        var temReferencia = secao.Campos.Any(c => c.Referencias.Any(r => r.Length > 0));
+        var temUnidade = secao.Campos.Any(c => !string.IsNullOrEmpty(c.Unidade));
+
+        container.Table(table =>
+        {
+            table.ColumnsDefinition(cols =>
+            {
+                cols.RelativeColumn(3);
+                for (var i = 0; i < colunas; i++) cols.RelativeColumn(2);
+                if (temReferencia) for (var i = 0; i < colunas; i++) cols.RelativeColumn(colunas > 1 ? 2 : 3);
+                if (temUnidade) cols.RelativeColumn(1.6f);
+            });
+
+            table.Header(h =>
+            {
+                static IContainer Cabecalho(IContainer c) =>
+                    c.BorderBottom(0.5f).BorderColor(Colors.Grey.Medium).PaddingVertical(3);
+
+                h.Cell().Element(Cabecalho).Text("Exame").FontSize(8).SemiBold().FontColor(Colors.Grey.Darken2);
+                foreach (var titulo in secao.Colunas)
+                    h.Cell().Element(Cabecalho).Text(titulo).FontSize(8).SemiBold().FontColor(Colors.Grey.Darken2);
+                if (temReferencia)
+                    for (var i = 0; i < colunas; i++)
+                        h.Cell().Element(Cabecalho).Text(secao.ColunasReferencia.ElementAtOrDefault(i) ?? "Referência")
+                            .FontSize(8).SemiBold().FontColor(Colors.Grey.Darken2);
+                if (temUnidade)
+                    h.Cell().Element(Cabecalho).Text("Unidade").FontSize(8).SemiBold().FontColor(Colors.Grey.Darken2);
+            });
+
+            foreach (var campo in secao.Campos)
+            {
+                static IContainer Celula(IContainer c) =>
+                    c.BorderBottom(0.25f).BorderColor(Colors.Grey.Lighten2).PaddingVertical(2.5f);
+
+                table.Cell().Element(Celula).Text(campo.Rotulo);
+                for (var i = 0; i < colunas; i++)
+                {
+                    var valor = campo.Valores.ElementAtOrDefault(i);
+                    table.Cell().Element(Celula).Text(string.IsNullOrEmpty(valor) ? "-" : valor).SemiBold();
+                }
+                if (temReferencia)
+                    for (var i = 0; i < colunas; i++)
+                        table.Cell().Element(Celula).Text(campo.Referencias.ElementAtOrDefault(i) ?? "")
+                            .FontSize(9).FontColor(Colors.Grey.Darken2);
+                if (temUnidade)
+                    table.Cell().Element(Celula).Text(campo.Unidade ?? "").FontSize(9).FontColor(Colors.Grey.Darken2);
+            }
         });
     }
 

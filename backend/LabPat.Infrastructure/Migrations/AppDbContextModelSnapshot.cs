@@ -17,7 +17,7 @@ namespace LabPat.Infrastructure.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.13")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -263,6 +263,9 @@ namespace LabPat.Infrastructure.Migrations
                     b.Property<int>("EmitidoPorId")
                         .HasColumnType("int");
 
+                    b.Property<string>("Estrutura")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<string>("PdfUrl")
                         .HasColumnType("nvarchar(max)");
 
@@ -427,6 +430,9 @@ namespace LabPat.Infrastructure.Migrations
                     b.Property<DateTime>("CriadoEm")
                         .HasColumnType("datetime2");
 
+                    b.Property<string>("Estrutura")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<int>("TipoExameId")
                         .HasColumnType("int");
 
@@ -451,6 +457,10 @@ namespace LabPat.Infrastructure.Migrations
                     b.Property<bool>("Ativo")
                         .HasColumnType("bit");
 
+                    b.Property<string>("CodigoPadrao")
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
                     b.Property<DateTime>("CriadoEm")
                         .HasColumnType("datetime2");
 
@@ -469,7 +479,9 @@ namespace LabPat.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("LaboratorioId");
+                    b.HasIndex("LaboratorioId", "CodigoPadrao")
+                        .IsUnique()
+                        .HasFilter("[CodigoPadrao] IS NOT NULL");
 
                     b.ToTable("TiposExame");
                 });

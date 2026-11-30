@@ -26,7 +26,7 @@ public class TipoExameService(
         // Só o laboratório vê os inativos (na tela de tipos de exame, para reativar)
         var tipos = await tipoExameRepository.GetAllAsync(
             incluirInativos && currentUser.Papel == PapelUsuario.Patologista.ToString());
-        return tipos.Select(t => new TipoExameDto(t.Id, t.Nome, t.Descricao, t.PrazoEstimadoDias, t.Ativo));
+        return tipos.Select(t => ToDto(t));
     }
 
     public async Task<TipoExameDetalhadoDto?> GetByIdAsync(int id)
@@ -36,14 +36,15 @@ public class TipoExameService(
 
         var templates = tipo.Templates
             .OrderByDescending(t => t.Versao)
-            .Select(t => new TemplateLaudoDto(t.Id, t.Conteudo, t.Versao, t.CriadoEm));
+            .Select(ToDto);
 
         var insumos = tipo.ExameInsumos
             .Select(ei => new ExameInsumoDto(
                 ei.InsumoId, ei.Insumo.Nome, ei.Insumo.UnidadeMedida, ei.QuantidadeConsumida, ei.Insumo.Ativo));
 
         return new TipoExameDetalhadoDto(
-            tipo.Id, tipo.Nome, tipo.Descricao, tipo.PrazoEstimadoDias, tipo.Ativo, templates, insumos);
+            tipo.Id, tipo.Nome, tipo.Descricao, tipo.PrazoEstimadoDias, tipo.Ativo,
+            tipo.CodigoPadrao is not null, templates, insumos);
     }
 
     public async Task<TipoExameDto> CreateAsync(CreateTipoExameInput input)
@@ -59,7 +60,7 @@ public class TipoExameService(
         await tipoExameRepository.AddAsync(tipo);
         await unitOfWork.CommitAsync();
 
-        return new TipoExameDto(tipo.Id, tipo.Nome, tipo.Descricao, tipo.PrazoEstimadoDias, tipo.Ativo);
+        return ToDto(tipo);
     }
 
     public async Task<TipoExameDto?> UpdateAsync(int id, UpdateTipoExameInput input)
@@ -76,7 +77,7 @@ public class TipoExameService(
         tipoExameRepository.Update(tipo);
         await unitOfWork.CommitAsync();
 
-        return new TipoExameDto(tipo.Id, tipo.Nome, tipo.Descricao, tipo.PrazoEstimadoDias, tipo.Ativo);
+        return ToDto(tipo);
     }
 
     public async Task<bool> DeleteAsync(int id)
@@ -96,19 +97,34 @@ public class TipoExameService(
         var tipo = await tipoExameRepository.GetByIdComDetalhesAsync(tipoExameId);
         if (tipo is null) return null;
 
-        var ultimaVersao = tipo.Templates.Any() ? tipo.Templates.Max(t => t.Versao) : 0;
+        var atual = tipo.Templates.OrderByDescending(t => t.Versao).FirstOrDefault();
+        var estruturaAtual = EstruturaLaudoRegras.Desserializar(atual?.Estrutura);
 
         var template = new TemplateLaudo
         {
             TipoExameId = tipoExameId,
-            Conteudo = input.Conteudo,
-            Versao = ultimaVersao + 1
+            Versao = (atual?.Versao ?? 0) + 1
         };
+
+        if (estruturaAtual is not null)
+        {
+            // Exame padrão: os campos não mudam, só referências, unidades e textos fixos
+            if (input.Estrutura is null)
+                throw new RegraNegocioException("Envie os campos do modelo estruturado.");
+            template.Estrutura = EstruturaLaudoRegras.Serializar(
+                EstruturaLaudoRegras.AplicarEdicaoDoModelo(estruturaAtual, input.Estrutura));
+        }
+        else
+        {
+            template.Conteudo = Validacao.Obrigatorio(input.Conteudo, "o conteúdo do modelo");
+            if (template.Conteudo.Length > 10000)
+                throw new RegraNegocioException("O modelo pode ter no máximo 10000 caracteres.");
+        }
 
         tipo.Templates.Add(template);
         await unitOfWork.CommitAsync();
 
-        return new TemplateLaudoDto(template.Id, template.Conteudo, template.Versao, template.CriadoEm);
+        return ToDto(template);
     }
 
     public async Task<ExameInsumoDto?> VincularInsumoAsync(int tipoExameId, VincularInsumoInput input)
@@ -165,4 +181,10 @@ public class TipoExameService(
 
         return true;
     }
+
+    private static TipoExameDto ToDto(TipoExame t) =>
+        new(t.Id, t.Nome, t.Descricao, t.PrazoEstimadoDias, t.Ativo, t.CodigoPadrao is not null);
+
+    private static TemplateLaudoDto ToDto(TemplateLaudo t) =>
+        new(t.Id, t.Conteudo, t.Versao, t.CriadoEm, EstruturaLaudoRegras.Desserializar(t.Estrutura));
 }

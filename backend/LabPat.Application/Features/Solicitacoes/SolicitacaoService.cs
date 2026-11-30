@@ -123,6 +123,61 @@ public class SolicitacaoService(
         return ToDetalhadoDto(solicitacao);
     }
 
+    /// <summary>
+    /// Correção dos dados pelo laboratório. Só antes da emissão do laudo: depois disso, o laudo
+    /// assinado não pode passar a mostrar dados diferentes dos que o patologista viu.
+    /// Paciente e tutor são corrigidos no próprio cadastro (valem para as outras solicitações deles).
+    /// </summary>
+    public async Task<SolicitacaoDetalhadaDto?> UpdateAsync(int id, UpdateSolicitacaoInput input)
+    {
+        var solicitacao = await solicitacaoRepository.GetByIdComDetalhesAsync(id);
+        if (solicitacao is null) return null;
+
+        if (solicitacao.Status == StatusSolicitacao.Concluido)
+            throw new RegraNegocioException("O laudo já foi emitido: os dados desta solicitação não podem mais ser alterados.");
+
+        if (input.TipoExameId != solicitacao.TipoExameId)
+        {
+            var tipo = await tipoExameRepository.GetByIdAsync(input.TipoExameId);
+            if (tipo is null || !tipo.Ativo)
+                throw new RegraNegocioException("Tipo de exame inválido.");
+            solicitacao.TipoExame = tipo;
+            solicitacao.TipoExameId = tipo.Id;
+            solicitacao.DataEstimadaConclusao = solicitacao.CriadoEm.AddDays(tipo.PrazoEstimadoDias);
+        }
+
+        var descricao = input.DescricaoClinica?.Trim();
+        if (descricao?.Length > 2000)
+            throw new RegraNegocioException("A descrição clínica pode ter no máximo 2000 caracteres.");
+        solicitacao.DescricaoClinica = string.IsNullOrEmpty(descricao) ? null : descricao;
+
+        var tutor = solicitacao.Paciente.Tutor;
+        var telefone = Validacao.Obrigatorio(input.Tutor.Telefone, "o telefone do tutor");
+        var outroTutor = await tutorRepository.GetByTelefoneAsync(telefone);
+        if (outroTutor is not null && outroTutor.Id != tutor.Id)
+            throw new RegraNegocioException("Já existe outro tutor cadastrado com este telefone.");
+        tutor.Nome = Validacao.Obrigatorio(input.Tutor.Nome, "o nome do tutor");
+        tutor.Telefone = telefone;
+        tutor.Email = string.IsNullOrWhiteSpace(input.Tutor.Email) ? null : input.Tutor.Email.Trim();
+
+        var p = input.Paciente;
+        Validacao.Faixa(p.PesoKg, 0.01m, 1500m, "O peso (kg)");
+        Validacao.Faixa(p.IdadeAnos, 0, 40, "A idade em anos");
+        Validacao.Faixa(p.IdadeMeses, 0, 11, "A idade em meses");
+        var paciente = solicitacao.Paciente;
+        paciente.Nome = Validacao.Obrigatorio(p.Nome, "o nome do paciente");
+        paciente.Especie = Validacao.Obrigatorio(p.Especie, "a espécie do paciente");
+        paciente.Raca = string.IsNullOrWhiteSpace(p.Raca) ? null : p.Raca.Trim();
+        paciente.Sexo = Enum.IsDefined(p.Sexo) ? p.Sexo : SexoPaciente.NaoInformado;
+        paciente.IdadeAnos = p.IdadeAnos;
+        paciente.IdadeMeses = p.IdadeMeses;
+        paciente.PesoKg = p.PesoKg;
+
+        solicitacaoRepository.Update(solicitacao);
+        await unitOfWork.CommitAsync();
+        return ToDetalhadoDto(solicitacao);
+    }
+
     public async Task<ConsultaPublicaDto?> GetByCodigoPublicoAsync(string codigo)
     {
         var s = await solicitacaoRepository.GetByCodigoPublicoAsync(codigo);

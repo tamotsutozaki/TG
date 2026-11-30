@@ -93,6 +93,7 @@ export function erroCampo(c: AbstractControl | null): string {
   if (e['email']) return 'E-mail inválido';
   if (e['crmv']) return 'Só números (até 6 dígitos)';
   if (e['cnpj']) return 'CNPJ inválido';
+  if (e['uf']) return 'Escolha uma UF da lista';
   if (e['inteiro']) return 'Use um número inteiro';
   if (e['casasDecimais']) return `No máximo ${e['casasDecimais'].casas} casas decimais`;
   if (e['min']) return `Mínimo: ${String(e['min'].min).replace('.', ',')}`;

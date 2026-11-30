@@ -28,8 +28,15 @@ def preencher(escopo, valores: dict):
 
 def selecionar(escopo, rotulo: str, opcao: str):
     pg = _pagina(escopo)
+    alvo = campo(escopo, rotulo)
+    if alvo.evaluate("e => e.tagName") == "INPUT":
+        # Campo com busca (UF): digita e escolhe a opção que começa pelo texto ("SP — São Paulo")
+        alvo.fill(opcao)
+        pg.locator("mat-option").filter(has_text=re.compile(rf"^\s*{re.escape(opcao)} —")).first.click()
+        expect(alvo).to_have_value(opcao)
+        return
     # Pelo teclado: com o select vazio, o rótulo flutuante fica por cima e intercepta o clique
-    campo(escopo, rotulo).press("Enter")
+    alvo.press("Enter")
     pg.locator("mat-option").filter(has_text=_exato(opcao)).click()
     expect(pg.locator(".cdk-overlay-pane mat-option")).to_have_count(0)
 

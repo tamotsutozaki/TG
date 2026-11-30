@@ -1,3 +1,5 @@
+import { MatAutocompleteModule } from '@angular/material/autocomplete';
+import { UfDirective, filtrarUfs, ufValida } from '../../../shared/uf';
 import { Component, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
@@ -10,14 +12,13 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { AuthService } from '../../../core/services/auth.service';
-import { UFS } from '../../../shared/formatadores';
 import { LIMITE, MASCARAS, crmv, email, erroCampo, semSoEspacos, soLetras, telefone } from '../../../shared/validacao';
 
 @Component({
   selector: 'app-registro',
   standalone: true,
   imports: [
-    CommonModule, ReactiveFormsModule, RouterLink,
+    CommonModule, MatAutocompleteModule, UfDirective, ReactiveFormsModule, RouterLink,
     MatCardModule, MatFormFieldModule, MatInputModule, MatSelectModule,
     MatButtonModule, MatIconModule, MatProgressSpinnerModule, ...MASCARAS
   ],
@@ -72,11 +73,12 @@ import { LIMITE, MASCARAS, crmv, email, erroCampo, semSoEspacos, soLetras, telef
 
                 <mat-form-field appearance="outline" class="crmv-uf">
                   <mat-label>UF</mat-label>
-                  <mat-select formControlName="crmvEstado">
-                    @for (uf of ufs; track uf) {
-                      <mat-option [value]="uf">{{ uf }}</mat-option>
+                  <input matInput formControlName="crmvEstado" appUf [matAutocomplete]="autoCrmvEstado" autocomplete="off" placeholder="Sigla ou nome" />
+                  <mat-autocomplete #autoCrmvEstado="matAutocomplete" autoActiveFirstOption>
+                    @for (u of filtrarUfs(form.get('crmvEstado')?.value); track u.sigla) {
+                      <mat-option [value]="u.sigla">{{ u.sigla }} — {{ u.nome }}</mat-option>
                     }
-                  </mat-select>
+                  </mat-autocomplete>
                   <mat-error>{{ erro(form.get('crmvEstado')) }}</mat-error>
                 </mat-form-field>
               </div>
@@ -124,12 +126,12 @@ import { LIMITE, MASCARAS, crmv, email, erroCampo, semSoEspacos, soLetras, telef
   `]
 })
 export class RegistroComponent {
-  ufs = UFS;
   form: FormGroup;
   enviando = false;
   enviado = false;
   erroApi = '';
   erro = erroCampo;
+  filtrarUfs = filtrarUfs;
   limite = LIMITE;
 
   private fb = inject(FormBuilder);
@@ -144,7 +146,7 @@ export class RegistroComponent {
       email: ['', [Validators.required, semSoEspacos, email, Validators.maxLength(LIMITE.email)]],
       senha: ['', [Validators.required, Validators.minLength(8), Validators.maxLength(LIMITE.senha)]],
       crmvNumero: ['', [Validators.required, semSoEspacos, crmv]],
-      crmvEstado: ['', Validators.required],
+      crmvEstado: ['', [Validators.required, ufValida]],
       telefone: ['', telefone]
     });
   }

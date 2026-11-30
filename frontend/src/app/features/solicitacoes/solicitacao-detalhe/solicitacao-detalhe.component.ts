@@ -12,6 +12,8 @@ import { MatInputModule } from '@angular/material/input';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatStepperModule } from '@angular/material/stepper';
+import { MatDialog, MatDialogModule } from '@angular/material/dialog';
+import { EditarSolicitacaoDialogComponent } from './editar-solicitacao-dialog.component';
 import { SolicitacaoService } from '../../../core/services/solicitacao.service';
 import { LaudoService, LaudoDto } from '../../../core/services/laudo.service';
 import { TipoExameService } from '../../../core/services/tipo-exame.service';
@@ -22,6 +24,8 @@ import { METODO_ENTRADA_LABEL, SEXO_LABEL } from '../../../shared/formatadores';
 
 import { mensagemErro } from '../../../shared/erros';
 import { LIMITE, erroCampo, semSoEspacos } from '../../../shared/validacao';
+import { LaudoEstruturadoComponent } from '../../../shared/laudo-estruturado.component';
+import { EstruturaLaudo, copiarEstrutura, temResultado } from '../../../core/models/laudo-estruturado.model';
 @Component({
   selector: 'app-solicitacao-detalhe',
   standalone: true,
@@ -29,7 +33,7 @@ import { LIMITE, erroCampo, semSoEspacos } from '../../../shared/validacao';
     CommonModule, ReactiveFormsModule,
     MatCardModule, MatButtonModule, MatIconModule, MatProgressSpinnerModule,
     MatSelectModule, MatFormFieldModule, MatInputModule,
-    MatDividerModule, MatSnackBarModule, MatStepperModule
+    MatDividerModule, MatSnackBarModule, MatStepperModule, LaudoEstruturadoComponent, MatDialogModule
   ],
   templateUrl: './solicitacao-detalhe.component.html',
   styleUrl: './solicitacao-detalhe.component.scss'
@@ -53,6 +57,8 @@ export class SolicitacaoDetalheComponent implements OnInit {
   mostrarFormLaudo = false;
   carregandoTemplate = false;
   temTemplate = false;
+  // Exame padrão: resultados preenchidos nos campos do modelo (no lugar do texto livre)
+  estruturaLaudo: EstruturaLaudo | null = null;
 
   statusOrdem: StatusSolicitacao[] = [
     'Solicitado', 'AguardandoAmostra', 'AmostraRecebida', 'EmAnalise', 'Concluido'
@@ -78,7 +84,8 @@ export class SolicitacaoDetalheComponent implements OnInit {
     private laudoService: LaudoService,
     private tipoExameService: TipoExameService,
     private auth: AuthService,
-    private snack: MatSnackBar
+    private snack: MatSnackBar,
+    private dialog: MatDialog
   ) {}
 
   get isPatologista() {
@@ -143,7 +150,7 @@ export class SolicitacaoDetalheComponent implements OnInit {
 
   abrirFormLaudo() {
     this.mostrarFormLaudo = true;
-    if (!this.solicitacao || this.laudoConteudo.value) return;
+    if (!this.solicitacao || this.laudoConteudo.value || this.estruturaLaudo) return;
 
     this.carregandoTemplate = true;
     this.tipoExameService.getById(this.solicitacao.tipoExame.id).subscribe({
@@ -151,7 +158,9 @@ export class SolicitacaoDetalheComponent implements OnInit {
         const template = tipo.templates
           .reduce<TemplateLaudoDto | null>(
             (maior, t) => (!maior || t.versao > maior.versao ? t : maior), null);
-        if (template) {
+        if (template?.estrutura) {
+          this.estruturaLaudo = copiarEstrutura(template.estrutura);
+        } else if (template) {
           this.laudoConteudo.setValue(template.conteudo);
           this.temTemplate = true;
         }
@@ -161,12 +170,20 @@ export class SolicitacaoDetalheComponent implements OnInit {
     });
   }
 
+  get podeEmitir(): boolean {
+    return this.estruturaLaudo ? temResultado(this.estruturaLaudo) : this.laudoConteudo.valid;
+  }
+
   emitirLaudo() {
-    if (!this.solicitacao || !this.laudoConteudo.value) return;
+    if (!this.solicitacao || !this.podeEmitir) return;
     this.emitindoLaudo = true;
-    this.laudoService.create(this.solicitacao.id, this.laudoConteudo.value).subscribe({
+    const laudo = this.estruturaLaudo
+      ? { estrutura: this.estruturaLaudo }
+      : { conteudo: this.laudoConteudo.value ?? '' };
+    this.laudoService.create(this.solicitacao.id, laudo).subscribe({
       next: l => {
         this.laudo = l;
+        this.estruturaLaudo = null;
         this.emitindoLaudo = false;
         this.mostrarFormLaudo = false;
         this.carregar(this.solicitacao!.id);
@@ -199,6 +216,32 @@ export class SolicitacaoDetalheComponent implements OnInit {
       },
       error: () => { this.baixandoPdf = false; }
     });
+  }
+
+  get podeEditar(): boolean {
+    return this.isPatologista && !!this.solicitacao && this.solicitacao.status !== 'Concluido';
+  }
+
+  editar() {
+    if (!this.solicitacao) return;
+    this.dialog.open(EditarSolicitacaoDialogComponent, { data: this.solicitacao, maxWidth: '95vw', autoFocus: false })
+      .afterClosed().subscribe(atualizada => {
+        if (!atualizada) return;
+        this.solicitacao = atualizada;
+        // O exame pode ter mudado: o modelo de laudo carregado deixa de valer
+        this.estruturaLaudo = null;
+        this.laudoConteudo.reset('');
+        this.temTemplate = false;
+        this.mostrarFormLaudo = false;
+      });
+  }
+
+  get idade(): string | null {
+    const p = this.solicitacao?.paciente;
+    if (!p || (p.idadeAnos == null && p.idadeMeses == null)) return null;
+    const anos = p.idadeAnos != null ? `${p.idadeAnos} ano${p.idadeAnos === 1 ? '' : 's'}` : '';
+    const meses = p.idadeMeses ? `${p.idadeMeses} ${p.idadeMeses === 1 ? 'mês' : 'meses'}` : '';
+    return [anos, meses].filter(Boolean).join(' e ');
   }
 
   voltar() { this.router.navigate(['/solicitacoes']); }

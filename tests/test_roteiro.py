@@ -17,7 +17,17 @@ from conftest import ADMIN_EMAIL, ADMIN_SENHA, FRONT_URL, RELATORIO, SENHA
 
 expect.set_options(timeout=15000)
 
-TEMPLATE_HEMOGRAMA = "HEMOGRAMA\nEritrograma: dentro dos valores de referência.\nLeucograma: sem alterações."
+TEMPLATE_HISTO = "HISTOPATOLÓGICO\nMacroscopia:\nMicroscopia:\nDiagnóstico:"
+EXAMES_PADRAO = ("Hemograma", "Bioquímico", "Urinálise", "Coproparasitológico", "Citologia aspirativa")
+# Resultados do hemograma estruturado: rótulo acessível do campo -> valor
+RESULTADOS_HEMOGRAMA = {
+    "Eritrograma: Eritrócitos": "7,50",
+    "Eritrograma: Hemoglobina": "17,80",
+    "Eritrograma: Hematócrito": "50,80",
+    "Contagem diferencial: Segmentados (Relativo (%))": "62",
+    "Contagem diferencial: Segmentados (Absoluto (/µL))": "7.186",
+    "Plaquetas: Contagem plaquetária": "180.000",
+}
 
 
 def caminho(link: str) -> str:
@@ -161,7 +171,14 @@ def test_2_1_abre_convite_alfa(janelas, estado):
 def test_2_2_validacoes_do_cadastro(janelas):
     pg = janelas.lab
     preencher(pg, DADOS_ALFA)
-    selecionar(pg, "UF", "SP")
+    # UF com busca: digitar parte do nome do estado filtra a lista; texto que não é UF é recusado
+    campo(pg, "UF").fill("paulo")
+    expect(pg.locator("mat-option")).to_have_text(["SP — São Paulo"])
+    pg.locator("mat-option").first.click()
+    expect(campo(pg, "UF")).to_have_value("SP")
+    campo(pg, "UF do CRMV").fill("xyz")
+    campo(pg, "Nome do laboratório").click()
+    expect(pg.locator("mat-form-field").filter(has_text="UF do CRMV").locator("mat-error")).to_have_text("Escolha uma UF da lista")
     selecionar(pg, "UF do CRMV", "SP")
     # Senha curta e confirmação diferente: erros no próprio formulário
     campo(pg, "Senha").fill("1234567")
@@ -251,23 +268,37 @@ def test_3_3_cadastra_insumos(janelas):
 
 
 def test_3_4_cadastra_tipos_de_exame(janelas):
+    """O laboratório já começa com os exames padrão; cadastra também um exame próprio, com modelo em texto livre."""
     pg = janelas.lab
     menu(pg, "Tipos de Exame")
-    for nome, prazo in (("Hemograma", 3), ("Citologia", 5)):
-        pg.get_by_role("button", name=re.compile(r"Novo Tipo|Cadastrar primeiro tipo")).first.click()
-        preencher(dialogo(pg), {"Nome": nome, "Prazo Estimado (dias)": prazo})
-        botao(dialogo(pg), "Salvar").click()
-        expect(linha(pg, nome)).to_contain_text(str(prazo))
+    for nome in EXAMES_PADRAO:
+        expect(linha(pg, nome).locator(".selo-padrao")).to_have_text("Padrão")
         expect(linha(pg, nome).locator(".status-chip")).to_have_text("Ativo")
-
-
-def test_3_5_template_do_hemograma(janelas):
-    pg = janelas.lab
-    botao_icone(linha(pg, "Hemograma"), "description").click()
-    campo(dialogo(pg), "Conteúdo").fill(TEMPLATE_HEMOGRAMA)
+    botao(pg, "Novo Tipo").click()
+    preencher(dialogo(pg), {"Nome": "Histopatológico", "Prazo Estimado (dias)": 5})
+    botao(dialogo(pg), "Salvar").click()
+    expect(linha(pg, "Histopatológico")).to_contain_text("5")
+    expect(linha(pg, "Histopatológico").locator(".selo-padrao")).to_have_count(0)
+    botao_icone(linha(pg, "Histopatológico"), "description").click()
+    campo(dialogo(pg), "Conteúdo").fill(TEMPLATE_HISTO)
     botao(dialogo(pg), "Salvar nova versão").click()
     expect(dialogo(pg).locator(".template-box .versao")).to_have_text("Versão 1")
     botao(dialogo(pg), "Fechar").click()
+    expect(dialogo(pg)).to_have_count(0)
+
+
+def test_3_5_template_do_hemograma(janelas):
+    """Modelo do exame padrão: campos fixos; o laboratório ajusta a referência e gera a versão 2."""
+    pg = janelas.lab
+    botao_icone(linha(pg, "Hemograma"), "description").click()
+    modelo = dialogo(pg)
+    expect(modelo.get_by_label("Referência de Eritrograma: Eritrócitos", exact=True)).to_have_value("5,50 – 8,50")
+    expect(modelo.get_by_label("Unidade de Hemoglobina", exact=True)).to_have_value("g/dL")
+    modelo.get_by_label("Referência de Plaquetas: Contagem plaquetária", exact=True).fill("200.000 – 500.000")
+    botao(modelo, "Salvar nova versão").click()
+    expect(aviso(pg)).to_contain_text("Modelo salvo (versão 2).")
+    expect(modelo.locator(".versoes")).to_contain_text("Versão 2")
+    botao(modelo, "Fechar").click()
     expect(dialogo(pg)).to_have_count(0)
 
 
@@ -356,6 +387,8 @@ def test_5_1_solicitacao_manual_do_veterinario(janelas, estado):
     pg = janelas.vet
     nova_solicitacao(pg)
     expect(campo(pg, "Laboratório")).to_contain_text("Laboratório Alfa")
+    expect(botao(pg, "Criar Solicitação")).to_be_disabled()
+    expect(pg.get_by_text("Preencha os campos obrigatórios (*)")).to_be_visible()
     preencher_manual(pg, "Hemograma",
                      tutor={"Nome": "Carla Dias", "Telefone": "(19) 99999-1111"},
                      paciente={"Nome": "Mel", "Espécie": "Cão", "Anos": 3, "Peso (kg)": 12, "Sexo": "Fêmea"})
@@ -406,7 +439,7 @@ def test_5_4_listas_e_extracao_pelo_laboratorio(janelas, arquivos):
     vet_guia = secao(lab, "Médico Veterinário Solicitante")
     expect(campo(vet_guia, "Nome")).to_have_value("Dr. Rafael Moura")
     expect(campo(vet_guia, "Nº do CRMV")).to_have_value("23456")
-    expect(campo(vet_guia, "UF do CRMV")).to_contain_text("SP")
+    expect(campo(vet_guia, "UF do CRMV")).to_have_value("SP")
     criar_e_ler_codigo(lab)
 
 
@@ -414,11 +447,11 @@ def test_5_5_solicitacoes_pelo_crmv(janelas):
     lab = janelas.lab
     tutor = {"Nome": "Paulo Reis", "Telefone": "(19) 98888-2222"}
     nova_solicitacao(lab)
-    preencher_manual(lab, "Citologia", tutor=dict(tutor), paciente={"Nome": "Bidu", "Espécie": "Gato"},
+    preencher_manual(lab, "Citologia aspirativa", tutor=dict(tutor), paciente={"Nome": "Bidu", "Espécie": "Gato"},
                      vet={"Nome": "Dr. Bruno Lima", "Nº do CRMV": "12345", "UF do CRMV": "SP"})
     criar_e_ler_codigo(lab)
     nova_solicitacao(lab)
-    preencher_manual(lab, "Citologia", tutor=dict(tutor), paciente={"Nome": "Nina", "Espécie": "Gato"},
+    preencher_manual(lab, "Citologia aspirativa", tutor=dict(tutor), paciente={"Nome": "Nina", "Espécie": "Gato"},
                      vet={"Nome": "Dra. Outra Pessoa", "Nº do CRMV": "99999", "UF do CRMV": "SP"})
     criar_e_ler_codigo(lab)
     vet = janelas.vet
@@ -430,6 +463,13 @@ def test_5_5_solicitacoes_pelo_crmv(janelas):
 def test_5_6_avanca_status(janelas):
     pg = janelas.lab
     abrir_solicitacao(pg, "Mel")
+    # Dados que vieram errados são corrigidos pelo laboratório
+    pg.locator(".btn-editar").click()
+    preencher(dialogo(pg), {"Raça": "SRD", "Peso (kg)": "12.5"})
+    botao(dialogo(pg), "Salvar alterações").click()
+    expect(aviso(pg)).to_contain_text("Solicitação atualizada.")
+    expect(pg.locator(".grid-info")).to_contain_text("SRD")
+    expect(pg.locator(".grid-info")).to_contain_text("12,5 kg")
     avancar_status(pg, "Aguardando Amostra", "Amostra de sangue solicitada ao veterinário")
     expect(aviso(pg)).to_contain_text("Status atualizado.")
     avancar_status(pg, "Amostra Recebida")
@@ -446,17 +486,27 @@ def test_5_6_avanca_status(janelas):
     expect(historico.first).to_contain_text("Amostra de sangue solicitada")
 
 
+def preencher_hemograma(pg, observacao: str):
+    for rotulo, valor in RESULTADOS_HEMOGRAMA.items():
+        pg.get_by_label(rotulo, exact=True).fill(valor)
+    pg.get_by_label("Observação da série branca", exact=True).fill(observacao)
+
+
 def test_5_7_emite_laudo_com_template(janelas):
+    """Hemograma é exame padrão: o laudo abre com os campos e as referências; só os resultados são digitados."""
     pg = janelas.lab
     botao(pg, "Emitir Laudo").click()
-    texto = campo(pg, "Conteúdo do Laudo")
-    expect(texto).to_have_value(TEMPLATE_HEMOGRAMA)
-    expect(pg.get_by_text("Modelo de laudo carregado")).to_be_visible()
-    texto.fill(TEMPLATE_HEMOGRAMA + "\nConclusão: hemograma sem alterações dignas de nota.")
+    expect(pg.get_by_text("Preencha os resultados.")).to_be_visible()
+    expect(pg.get_by_role("table", name="Eritrograma")).to_contain_text("5,50 – 8,50")
+    expect(pg.get_by_role("table", name="Plaquetas")).to_contain_text("200.000 – 500.000")
+    expect(botao(pg, "Emitir e Concluir")).to_be_disabled()
+    preencher_hemograma(pg, "Hemograma sem alterações dignas de nota.")
     botao(pg, "Emitir e Concluir").click()
     expect(pg.locator(".page-header .status-chip")).to_have_text("Concluído")
     expect(pg.locator(".laudo-emitido")).to_contain_text("Dra. Ana Souza")
     expect(pg.locator(".laudo-emitido")).to_contain_text("CRMV-SP 54321")
+    expect(pg.locator(".laudo-emitido").get_by_role("table", name="Eritrograma")).to_contain_text("7,50")
+    expect(pg.locator(".btn-editar")).to_have_count(0)
 
 
 def test_5_8_pdf_do_laudo(janelas, estado):
@@ -464,7 +514,8 @@ def test_5_8_pdf_do_laudo(janelas, estado):
     estado["pdf_mel"] = texto
     for esperado in ("Laboratório Alfa", "11.222.333/0001-81", "Rua das Flores", "(19) 3333-5555", "alfa@lab.com",
                      "Mel", "Fêmea", "Dr. Bruno Lima", "sem alterações dignas de nota", "Dra. Ana Souza", "54321",
-                     "Brasília"):
+                     "Brasília", "ERITROGRAMA", "Eritrócitos", "7,50", "5,50 – 8,50", "milhões/µL",
+                     "Segmentados", "7.186", "200.000 – 500.000", "Sangue com EDTA"):
         assert esperado in texto, f"'{esperado}' não aparece no PDF do laudo"
 
 
@@ -501,6 +552,15 @@ def test_5_12_dashboard(janelas):
     expect(pg.locator(".resumo-card.total .resumo-num")).to_have_text("5")
     expect(pg.locator(".resumo-card.andamento .resumo-num")).to_have_text("4")
     expect(pg.locator(".resumo-card.concluido .resumo-num")).to_have_text("1")
+    pg.locator(".resumo-card.andamento").click()
+    expect(pg).to_have_url(re.compile(r"/solicitacoes\?filtro=andamento$"))
+    expect(pg.locator("tr.mat-mdc-row")).to_have_count(4)
+    menu(pg, "Dashboard")
+    pg.get_by_role("link", name="Ver solicitações: Concluído").click()
+    expect(pg.locator("tr.mat-mdc-row")).to_have_count(1)
+    expect(linha(pg, "Mel")).to_be_visible()
+    botao(pg, "Limpar filtro").click()
+    expect(pg.locator("tr.mat-mdc-row")).to_have_count(5)
     menu(pg, "Estoque")
     botao_icone(linha(pg, "Tubo EDTA"), "tune").click()
     campo(dialogo(pg), "Nova Quantidade").fill("3")
@@ -532,7 +592,9 @@ def test_6_2_beta_isolado_do_alfa(janelas):
     menu(pg, "Solicitações")
     expect(pg.get_by_text("Nenhuma solicitação cadastrada.")).to_be_visible()
     menu(pg, "Tipos de Exame")
-    expect(pg.get_by_text("Nenhum tipo de exame cadastrado.")).to_be_visible()
+    # Só os exames padrão do próprio Beta: o exame criado pelo Alfa não aparece
+    expect(pg.locator("tr.mat-mdc-row")).to_have_count(len(EXAMES_PADRAO))
+    expect(linha(pg, "Histopatológico")).to_have_count(0)
     menu(pg, "Estoque")
     expect(pg.get_by_text("Nenhum insumo cadastrado.")).to_be_visible()
     menu(pg, "Veterinários")
@@ -636,7 +698,7 @@ def test_8_3_troca_de_responsavel_tecnico(janelas, estado):
     abrir_solicitacao(pg, "Thor")
     avancar_status(pg, "Em Análise")
     botao(pg, "Emitir Laudo").click()
-    campo(pg, "Conteúdo do Laudo").fill(TEMPLATE_HEMOGRAMA + "\nConclusão: anemia leve.")
+    preencher_hemograma(pg, "Anemia leve.")
     botao(pg, "Emitir e Concluir").click()
     expect(pg.locator(".laudo-emitido")).to_contain_text("Dr. Carlos Mendes")
     texto_thor = baixar_pdf(pg, RELATORIO, "laudo-thor.pdf")

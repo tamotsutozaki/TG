@@ -28,6 +28,11 @@ export class SolicitacaoService {
     return this.http.put<SolicitacaoDetalhadaDto>(`${this.url}/${id}/status`, input);
   }
 
+  // Laboratório corrige os dados (exame, descrição clínica, paciente e tutor) antes do laudo
+  update(id: number, input: any) {
+    return this.http.put<SolicitacaoDetalhadaDto>(`${this.url}/${id}`, input);
+  }
+
   consultaPublica(codigo: string) {
     return this.http.get<ConsultaPublicaDto>(`${this.url}/consulta/${codigo}`);
   }

@@ -1,5 +1,6 @@
 using LabPat.Application.Common;
 using LabPat.Application.Features.Laboratorios;
+using LabPat.Application.Features.TiposExame;
 using LabPat.Domain.Entities;
 using LabPat.Domain.Enums;
 using LabPat.Domain.Interfaces;
@@ -10,6 +11,7 @@ public class AuthService(
     IUsuarioRepository usuarioRepository,
     ILaboratorioRepository laboratorioRepository,
     IConviteLaboratorioRepository conviteRepository,
+    ITipoExameRepository tipoExameRepository,
     IPasswordHasher passwordHasher,
     ITokenGenerator tokenGenerator,
     IUnitOfWork unitOfWork) : IAuthService
@@ -112,6 +114,11 @@ public class AuthService(
         convite.UsadoEm = DateTime.UtcNow;
         convite.Laboratorio = laboratorio;
 
+        await unitOfWork.CommitAsync();
+
+        // Exames mais usados já cadastrados (gravados depois, quando o laboratório já tem Id)
+        foreach (var tipo in CatalogoExames.CriarFaltantes(laboratorio.Id, []))
+            await tipoExameRepository.AddAsync(tipo);
         await unitOfWork.CommitAsync();
     }
 

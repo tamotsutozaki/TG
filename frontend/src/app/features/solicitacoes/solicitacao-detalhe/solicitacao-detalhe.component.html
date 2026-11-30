@@ -3,6 +3,11 @@
   @if (solicitacao) {
     <h2>Solicitação <code>{{ solicitacao.codigoPublico }}</code></h2>
     <span class="status-chip {{ solicitacao.status }}">{{ statusLabel(solicitacao.status) }}</span>
+    @if (podeEditar) {
+      <button mat-stroked-button color="primary" class="btn-editar" (click)="editar()">
+        <mat-icon>edit</mat-icon> Editar dados
+      </button>
+    }
   }
 </div>
 
@@ -71,6 +76,9 @@
           <div class="info-item"><span class="label">Raça</span><span>{{ solicitacao.paciente.raca }}</span></div>
         }
         <div class="info-item"><span class="label">Sexo</span><span>{{ sexoLabel[solicitacao.paciente.sexo] }}</span></div>
+        @if (idade) {
+          <div class="info-item"><span class="label">Idade</span><span>{{ idade }}</span></div>
+        }
         @if (solicitacao.paciente.pesoKg) {
           <div class="info-item"><span class="label">Peso</span><span>{{ solicitacao.paciente.pesoKg.toLocaleString('pt-BR') }} kg</span></div>
         }
@@ -121,7 +129,11 @@
             <span class="label">Responsável técnico</span>
             <span>{{ laudo.responsavelTecnicoNome }} · {{ laudo.responsavelTecnicoCrmv }}</span>
           </div>
-          <div class="laudo-conteudo">{{ laudo.conteudo }}</div>
+          @if (laudo.estrutura) {
+            <app-laudo-estruturado class="laudo-estruturado" [estrutura]="laudo.estrutura" modo="ver"></app-laudo-estruturado>
+          } @else {
+            <div class="laudo-conteudo">{{ laudo.conteudo }}</div>
+          }
           <button mat-raised-button color="primary" (click)="downloadPdf()" [disabled]="baixandoPdf" class="mt-2">
             @if (baixandoPdf) { <mat-spinner diameter="18"></mat-spinner> Baixando... }
             @else { Baixar PDF }
@@ -138,23 +150,31 @@
               <mat-spinner diameter="18"></mat-spinner>
               <span>Carregando o modelo de laudo...</span>
             </div>
-          } @else if (temTemplate) {
+          } @else if (estruturaLaudo) {
             <div class="template-info">
-              <mat-icon>auto_awesome</mat-icon>
-              <span>Modelo de laudo carregado. Edite conforme necessário.</span>
+              <mat-icon>fact_check</mat-icon>
+              <span>Preencha os resultados. Campos, valores de referência e unidades vêm do modelo do exame.</span>
             </div>
+            <app-laudo-estruturado [estrutura]="estruturaLaudo" modo="preencher"></app-laudo-estruturado>
+          } @else {
+            @if (temTemplate) {
+              <div class="template-info">
+                <mat-icon>auto_awesome</mat-icon>
+                <span>Modelo de laudo carregado. Edite conforme necessário.</span>
+              </div>
+            }
+            <mat-form-field appearance="outline" class="w-100">
+              <mat-label>Conteúdo do Laudo</mat-label>
+              <textarea matInput [formControl]="laudoConteudo" [maxlength]="limite.laudo" rows="8"
+                placeholder="Redija o laudo do exame..."></textarea>
+              <mat-hint align="end">{{ laudoConteudo.value?.length || 0 }}/{{ limite.laudo }}</mat-hint>
+              <mat-error>{{ erro(laudoConteudo) }}</mat-error>
+            </mat-form-field>
           }
-          <mat-form-field appearance="outline" class="w-100">
-            <mat-label>Conteúdo do Laudo</mat-label>
-            <textarea matInput [formControl]="laudoConteudo" [maxlength]="limite.laudo" rows="8"
-              placeholder="Redija o laudo do exame..."></textarea>
-            <mat-hint align="end">{{ laudoConteudo.value?.length || 0 }}/{{ limite.laudo }}</mat-hint>
-            <mat-error>{{ erro(laudoConteudo) }}</mat-error>
-          </mat-form-field>
           <div class="acoes-laudo">
             <button mat-stroked-button (click)="mostrarFormLaudo = false">Cancelar</button>
             <button mat-raised-button color="primary" (click)="emitirLaudo()"
-              [disabled]="laudoConteudo.invalid || emitindoLaudo">
+              [disabled]="!podeEmitir || emitindoLaudo || carregandoTemplate">
               @if (emitindoLaudo) { <mat-spinner diameter="18"></mat-spinner> }
               @else { Emitir e Concluir }
             </button>

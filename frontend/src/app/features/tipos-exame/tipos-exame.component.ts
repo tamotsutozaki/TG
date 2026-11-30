@@ -21,6 +21,8 @@ import { InsumoDto } from '../../core/models/insumo.model';
 import { confirmar } from '../../shared/confirmar-dialog.component';
 import { LIMITE, casasDecimais, erroCampo, inteiro, semSoEspacos } from '../../shared/validacao';
 import { mensagemErro } from '../../shared/erros';
+import { LaudoEstruturadoComponent } from '../../shared/laudo-estruturado.component';
+import { EstruturaLaudo, copiarEstrutura } from '../../core/models/laudo-estruturado.model';
 
 // ── Dialog: Criar/Editar Tipo de Exame ──────────────────────────────────────
 @Component({
@@ -77,50 +79,67 @@ export class TipoExameDialogComponent {
   }
 }
 
-// ── Dialog: Modelos de laudo (o mais recente é carregado ao emitir o laudo) ──────────────────────────────────────────────
+// ── Dialog: Modelos de laudo (o mais recente é carregado ao emitir o laudo) ─────────────
+// Exame padrão: campos fixos; o laboratório ajusta referências, unidades e textos.
+// Exame criado pelo laboratório: modelo em texto livre.
 @Component({
   selector: 'app-templates-dialog',
   standalone: true,
   imports: [CommonModule, ReactiveFormsModule, MatDialogModule, MatFormFieldModule,
-    MatInputModule, MatButtonModule, MatProgressSpinnerModule, MatDividerModule],
+    MatInputModule, MatButtonModule, MatProgressSpinnerModule, MatDividerModule, LaudoEstruturadoComponent],
   template: `
-    <h2 mat-dialog-title>Modelos de laudo — {{ data.nome }}</h2>
-    <mat-dialog-content style="min-width:min(440px, 85vw); max-height:70vh; overflow-y:auto">
-      @if (data.templates.length === 0) {
-        <p style="color:#9e9e9e; padding: 8px 0">Nenhum modelo cadastrado.</p>
+    <h2 mat-dialog-title>Modelo de laudo — {{ data.nome }}</h2>
+    <mat-dialog-content class="conteudo" [class.largo]="edicao">
+      @if (edicao) {
+        <p class="ajuda">Exame padrão: os campos já vêm prontos. Ajuste os valores de referência, as unidades
+          e os textos fixos; ao salvar, os próximos laudos usam a nova versão e os já emitidos não mudam.</p>
+        <app-laudo-estruturado [estrutura]="edicao" modo="modelo"></app-laudo-estruturado>
+        <mat-divider style="margin: 16px 0 8px"></mat-divider>
+        <p class="versoes">
+          @for (t of data.templates; track t.id; let primeiro = $first) {
+            <span>Versão {{ t.versao }} ({{ t.criadoEm | date:'dd/MM/yyyy' }})@if (primeiro) { <strong> · em uso</strong> }</span>
+          }
+        </p>
       } @else {
-        <p class="ajuda">O modelo mais recente é carregado automaticamente ao emitir o laudo.</p>
+        @if (data.templates.length === 0) {
+          <p style="color:#9e9e9e; padding: 8px 0">Nenhum modelo cadastrado.</p>
+        } @else {
+          <p class="ajuda">O modelo mais recente é carregado automaticamente ao emitir o laudo.</p>
+        }
+        @for (t of data.templates; track t.id; let primeiro = $first) {
+          <div class="template-box" [class.em-uso]="primeiro">
+            <span class="versao">Versão {{ t.versao }}</span>
+            @if (primeiro) { <span class="selo-uso">Em uso</span> }
+            <p>{{ t.conteudo }}</p>
+          </div>
+        }
+        <mat-divider style="margin: 16px 0"></mat-divider>
+        <p style="font-weight:500; margin-bottom:8px">Nova versão do modelo</p>
+        <form [formGroup]="form">
+          <mat-form-field appearance="outline" style="width:100%">
+            <mat-label>Conteúdo</mat-label>
+            <textarea matInput formControlName="conteudo" rows="6"
+              placeholder="Estrutura padrão do laudo..." [maxlength]="limite.laudo"></textarea>
+            <mat-error>{{ erro(form.get('conteudo')) }}</mat-error>
+          </mat-form-field>
+        </form>
       }
-      @for (t of data.templates; track t.id; let primeiro = $first) {
-        <div class="template-box" [class.em-uso]="primeiro">
-          <span class="versao">Versão {{ t.versao }}</span>
-          @if (primeiro) { <span class="selo-uso">Em uso</span> }
-          <p>{{ t.conteudo }}</p>
-        </div>
-      }
-      <mat-divider style="margin: 16px 0"></mat-divider>
-      <p style="font-weight:500; margin-bottom:8px">Nova versão do modelo</p>
-      <form [formGroup]="form">
-        <mat-form-field appearance="outline" style="width:100%">
-          <mat-label>Conteúdo</mat-label>
-          <textarea matInput formControlName="conteudo" rows="6"
-            placeholder="Estrutura padrão do laudo..." [maxlength]="limite.laudo"></textarea>
-          <mat-error>{{ erro(form.get('conteudo')) }}</mat-error>
-        </mat-form-field>
-      </form>
     </mat-dialog-content>
     <mat-dialog-actions align="end">
       <button mat-stroked-button mat-dialog-close>Fechar</button>
-      <button mat-raised-button color="primary" (click)="addTemplate()" [disabled]="salvando">
+      <button mat-raised-button color="primary" (click)="salvar()" [disabled]="salvando">
         @if (salvando) { Salvando... } @else { Salvar nova versão }
       </button>
     </mat-dialog-actions>
   `,
-  styles: [`.template-box { background:#f5f5f5; border-radius:8px; padding:12px; margin-bottom:8px; }
+  styles: [`.conteudo { min-width: min(440px, 85vw); max-height: 70vh; overflow-y: auto; }
+    .conteudo.largo { min-width: min(760px, 88vw); }
+    .template-box { background:#f5f5f5; border-radius:8px; padding:12px; margin-bottom:8px; }
     .template-box.em-uso { border-left: 3px solid #3f51b5; }
     .selo-uso { margin-left: 8px; font-size: 11px; font-weight: 600; color: #3f51b5; }
     .ajuda { font-size: 13px; color: #666; margin: 0 0 8px; }
     .versao { font-size:11px; color:#757575; }
+    .versoes { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12px; color: #757575; margin: 0; white-space: normal; }
     p { white-space:pre-wrap; font-size:13px; margin: 4px 0 0; }`]
 })
 export class TemplatesDialogComponent {
@@ -128,6 +147,9 @@ export class TemplatesDialogComponent {
   erro = erroCampo;
   limite = LIMITE;
   salvando = false;
+  // Cópia editável do modelo estruturado em uso (só nos exames padrão)
+  edicao: EstruturaLaudo | null = null;
+
   constructor(
     private fb: FormBuilder,
     public ref: MatDialogRef<TemplatesDialogComponent>,
@@ -136,12 +158,22 @@ export class TemplatesDialogComponent {
     private snack: MatSnackBar
   ) {
     this.form = this.fb.group({ conteudo: ['', [Validators.required, semSoEspacos, Validators.maxLength(LIMITE.laudo)]] });
+    const emUso = data.templates[0]?.estrutura;
+    if (emUso) this.edicao = copiarEstrutura(emUso);
   }
-  addTemplate() {
-    if (this.form.invalid) { this.form.markAllAsTouched(); return; }
+
+  salvar() {
+    if (!this.edicao && this.form.invalid) { this.form.markAllAsTouched(); return; }
     this.salvando = true;
-    this.service.addTemplate(this.data.id, this.form.value.conteudo).subscribe({
-      next: (t: any) => { this.data.templates.unshift(t); this.form.reset(); this.salvando = false; },
+    const modelo = this.edicao ? { estrutura: this.edicao } : { conteudo: this.form.value.conteudo };
+    this.service.addTemplate(this.data.id, modelo).subscribe({
+      next: t => {
+        this.data.templates.unshift(t);
+        if (t.estrutura) this.edicao = copiarEstrutura(t.estrutura);
+        this.form.reset();
+        this.salvando = false;
+        this.snack.open(`Modelo salvo (versão ${t.versao}).`, 'OK', { duration: 3000 });
+      },
       error: e => { this.salvando = false; this.snack.open(mensagemErro(e, 'Não foi possível salvar o modelo.'), 'OK', { duration: 4000 }); }
     });
   }
@@ -345,7 +377,7 @@ export class TiposExameComponent implements OnInit {
 
   templates(tipo: TipoExameDto) {
     this.service.getById(tipo.id).subscribe(det =>
-      this.dialog.open(TemplatesDialogComponent, { data: det, width: '500px', maxHeight: '90vh' })
+      this.dialog.open(TemplatesDialogComponent, { data: det, width: det.padrao ? '860px' : '500px', maxWidth: '95vw', maxHeight: '90vh', autoFocus: det.padrao ? 'dialog' : 'first-tabbable' })
     );
   }
 }

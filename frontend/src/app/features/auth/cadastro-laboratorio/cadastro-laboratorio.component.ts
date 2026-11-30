@@ -1,3 +1,5 @@
+import { MatAutocompleteModule } from '@angular/material/autocomplete';
+import { UfDirective, filtrarUfs, ufValida } from '../../../shared/uf';
 import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import {
@@ -13,7 +15,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { AuthService } from '../../../core/services/auth.service';
 import { ConviteInfo } from '../../../core/models/auth.model';
-import { UFS, normalizarCnpj } from '../../../shared/formatadores';
+import { normalizarCnpj } from '../../../shared/formatadores';
 import { LIMITE, MASCARAS, cnpj, crmv, email, erroCampo, semSoEspacos, soLetras, telefone } from '../../../shared/validacao';
 
 // CNPJ numérico ou alfanumérico: 12 caracteres + 2 dígitos (os dígitos são conferidos pela API)
@@ -25,7 +27,7 @@ function senhasIguais(group: AbstractControl): ValidationErrors | null {
   selector: 'app-cadastro-laboratorio',
   standalone: true,
   imports: [
-    CommonModule, ReactiveFormsModule, RouterLink,
+    CommonModule, MatAutocompleteModule, UfDirective, ReactiveFormsModule, RouterLink,
     MatCardModule, MatFormFieldModule, MatInputModule, MatSelectModule,
     MatButtonModule, MatIconModule, MatProgressSpinnerModule, ...MASCARAS
   ],
@@ -91,9 +93,12 @@ function senhasIguais(group: AbstractControl): ValidationErrors | null {
                 </mat-form-field>
                 <mat-form-field appearance="outline" class="flex-1">
                   <mat-label>UF</mat-label>
-                  <mat-select formControlName="uf">
-                    @for (uf of ufs; track uf) { <mat-option [value]="uf">{{ uf }}</mat-option> }
-                  </mat-select>
+                  <input matInput formControlName="uf" appUf [matAutocomplete]="autoUf" autocomplete="off" placeholder="Sigla ou nome" />
+                  <mat-autocomplete #autoUf="matAutocomplete" autoActiveFirstOption>
+                    @for (u of filtrarUfs(form.get('uf')?.value); track u.sigla) {
+                      <mat-option [value]="u.sigla">{{ u.sigla }} — {{ u.nome }}</mat-option>
+                    }
+                  </mat-autocomplete>
                   <mat-error>{{ erro(form.get('uf')) }}</mat-error>
                 </mat-form-field>
               </div>
@@ -113,9 +118,12 @@ function senhasIguais(group: AbstractControl): ValidationErrors | null {
                 </mat-form-field>
                 <mat-form-field appearance="outline" class="flex-1">
                   <mat-label>UF do CRMV</mat-label>
-                  <mat-select formControlName="responsavelTecnicoCrmvEstado">
-                    @for (uf of ufs; track uf) { <mat-option [value]="uf">{{ uf }}</mat-option> }
-                  </mat-select>
+                  <input matInput formControlName="responsavelTecnicoCrmvEstado" appUf [matAutocomplete]="autoResponsavelTecnicoCrmvEstado" autocomplete="off" placeholder="Sigla ou nome" />
+                  <mat-autocomplete #autoResponsavelTecnicoCrmvEstado="matAutocomplete" autoActiveFirstOption>
+                    @for (u of filtrarUfs(form.get('responsavelTecnicoCrmvEstado')?.value); track u.sigla) {
+                      <mat-option [value]="u.sigla">{{ u.sigla }} — {{ u.nome }}</mat-option>
+                    }
+                  </mat-autocomplete>
                   <mat-error>{{ erro(form.get('responsavelTecnicoCrmvEstado')) }}</mat-error>
                 </mat-form-field>
               </div>
@@ -181,8 +189,6 @@ function senhasIguais(group: AbstractControl): ValidationErrors | null {
 export class CadastroLaboratorioComponent implements OnInit {
   private auth = inject(AuthService);
   private route = inject(ActivatedRoute);
-
-  ufs = UFS;
   token = '';
   convite: ConviteInfo | null = null;
   validando = true;
@@ -191,6 +197,7 @@ export class CadastroLaboratorioComponent implements OnInit {
   cadastrado = false;
   erroApi = '';
   erro = erroCampo;
+  filtrarUfs = filtrarUfs;
   limite = LIMITE;
 
   form = inject(FormBuilder).group({
@@ -199,10 +206,10 @@ export class CadastroLaboratorioComponent implements OnInit {
     telefone: ['', [Validators.required, semSoEspacos, telefone]],
     endereco: ['', [Validators.required, semSoEspacos, Validators.maxLength(LIMITE.endereco)]],
     cidade: ['', [Validators.required, semSoEspacos, soLetras, Validators.maxLength(LIMITE.cidade)]],
-    uf: ['', Validators.required],
+    uf: ['', [Validators.required, ufValida]],
     responsavelTecnicoNome: ['', [Validators.required, semSoEspacos, soLetras, Validators.maxLength(LIMITE.nome)]],
     responsavelTecnicoCrmvNumero: ['', [Validators.required, semSoEspacos, crmv]],
-    responsavelTecnicoCrmvEstado: ['', Validators.required],
+    responsavelTecnicoCrmvEstado: ['', [Validators.required, ufValida]],
     email: ['', [Validators.required, semSoEspacos, email, Validators.maxLength(LIMITE.email)]],
     senha: ['', [Validators.required, Validators.minLength(8), Validators.maxLength(LIMITE.senha)]],
     confirmarSenha: ['', Validators.required]

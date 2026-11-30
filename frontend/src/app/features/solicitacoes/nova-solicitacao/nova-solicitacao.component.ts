@@ -1,3 +1,5 @@
+import { MatAutocompleteModule } from '@angular/material/autocomplete';
+import { UfDirective, filtrarUfs, ufValida } from '../../../shared/uf';
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -6,7 +8,6 @@ import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
-import { UFS } from '../../../shared/formatadores';
 import { LIMITE, MASCARAS, casasDecimais, crmv, email, erroCampo, formatarTelefone, inteiro, semSoEspacos, soLetras, telefone } from '../../../shared/validacao';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -26,7 +27,7 @@ import { MeuVinculo } from '../../../core/models/vinculo.model';
   selector: 'app-nova-solicitacao',
   standalone: true,
   imports: [
-    CommonModule, ReactiveFormsModule, FormsModule, RouterLink,
+    CommonModule, MatAutocompleteModule, UfDirective, ReactiveFormsModule, FormsModule, RouterLink,
     MatCardModule, MatFormFieldModule, MatInputModule, MatSelectModule,
     MatButtonModule, MatIconModule, MatProgressSpinnerModule,
     MatButtonToggleModule, MatDividerModule, MatSnackBarModule, ...MASCARAS
@@ -35,11 +36,13 @@ import { MeuVinculo } from '../../../core/models/vinculo.model';
   styleUrl: './nova-solicitacao.component.scss'
 })
 export class NovaSolicitacaoComponent implements OnInit {
-  ufs = UFS;
   erro = erroCampo;
+  filtrarUfs = filtrarUfs;
   limite = LIMITE;
   form: FormGroup;
   tiposExame: TipoExameDto[] = [];
+  // A lista de exames já veio da API (vazia: mostra o aviso em vez do erro de campo)
+  tiposCarregados = false;
   // Veterinário: laboratórios com vínculo aprovado (destino da solicitação)
   laboratorios: MeuVinculo[] = [];
   carregandoLaboratorios = false;
@@ -66,7 +69,7 @@ export class NovaSolicitacaoComponent implements OnInit {
       vetSolicitante: this.fb.group({
         nome: ['', [Validators.required, semSoEspacos, soLetras, Validators.maxLength(LIMITE.nome)]],
         crmvNumero: ['', [Validators.required, semSoEspacos, crmv]],
-        crmvEstado: ['', Validators.required],
+        crmvEstado: ['', [Validators.required, ufValida]],
         email: ['', [email, Validators.maxLength(LIMITE.email)]],
         telefone: ['', telefone]
       }),
@@ -93,7 +96,7 @@ export class NovaSolicitacaoComponent implements OnInit {
 
   ngOnInit() {
     if (!this.isVet) {
-      this.tipoExameService.getAll().subscribe(tipos => this.tiposExame = tipos);
+      this.tipoExameService.getAll().subscribe(tipos => { this.tiposExame = tipos; this.tiposCarregados = true; });
       return;
     }
 
@@ -120,9 +123,14 @@ export class NovaSolicitacaoComponent implements OnInit {
 
   private carregarTiposDoLaboratorio(laboratorioId: number | null) {
     this.tiposExame = [];
+    this.tiposCarregados = false;
     this.form.get('tipoExameId')?.reset();
     if (!laboratorioId) return;
-    this.tipoExameService.getAll(laboratorioId).subscribe(tipos => this.tiposExame = tipos);
+    this.tipoExameService.getAll(laboratorioId).subscribe(tipos => { this.tiposExame = tipos; this.tiposCarregados = true; });
+  }
+
+  get semTiposExame(): boolean {
+    return this.tiposCarregados && this.tiposExame.length === 0;
   }
 
   onArquivoChange(event: Event) {

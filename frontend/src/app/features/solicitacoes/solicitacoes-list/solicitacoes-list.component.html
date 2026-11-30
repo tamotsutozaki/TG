@@ -19,9 +19,28 @@
     }
   </mat-card>
 } @else {
+  <div class="filtros">
+    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="campo-filtro">
+      <mat-label>Mostrar</mat-label>
+      <mat-select [value]="filtro" (selectionChange)="mudarFiltro($event.value)">
+        @for (f of filtros; track f.valor) { <mat-option [value]="f.valor">{{ f.rotulo }}</mat-option> }
+      </mat-select>
+    </mat-form-field>
+    <span class="contagem">{{ filtradas.length }} de {{ solicitacoes.length }}</span>
+    @if (filtro) {
+      <button mat-button color="primary" (click)="mudarFiltro('')">Limpar filtro</button>
+    }
+  </div>
+  @if (filtradas.length === 0) {
+    <mat-card class="empty-state">
+      <mat-icon>filter_alt_off</mat-icon>
+      <p>Nenhuma solicitação neste filtro.</p>
+      <button mat-stroked-button color="primary" (click)="mudarFiltro('')">Ver todas</button>
+    </mat-card>
+  } @else {
   <mat-card>
     <div class="table-scroll">
-    <table mat-table [dataSource]="solicitacoes" class="w-100 tabela-cartoes">
+    <table mat-table [dataSource]="filtradas" class="w-100 tabela-cartoes">
       <ng-container matColumnDef="codigoPublico">
         <th mat-header-cell *matHeaderCellDef>Código</th>
         <td mat-cell *matCellDef="let s">
@@ -76,4 +95,5 @@
     </table>
     </div>
   </mat-card>
+  }
 }

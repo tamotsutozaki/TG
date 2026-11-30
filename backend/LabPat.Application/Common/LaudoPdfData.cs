@@ -23,6 +23,8 @@ public record LaudoPdfData(
     DateTime DataSolicitacao,
     DateTime DataEmissao,
     string Conteudo,
+    // Laudo estruturado (exame padrão): impresso em tabelas; nulo no laudo em texto livre
+    EstruturaLaudo? Estrutura,
     // Assinatura: responsável técnico no momento da emissão
     string ResponsavelTecnicoNome,
     string ResponsavelTecnicoCrmv);

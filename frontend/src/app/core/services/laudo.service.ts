@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../environments/environment';
+import { EstruturaLaudo } from '../models/laudo-estruturado.model';
 
 export interface LaudoDto {
   id: number;
@@ -12,6 +13,8 @@ export interface LaudoDto {
   responsavelTecnicoNome: string;
   responsavelTecnicoCrmv: string;
   emitidoEm: string;
+  // Laudo estruturado (exame padrão); nulo no laudo em texto livre
+  estrutura: EstruturaLaudo | null;
   // Só na emissão: insumos que não tinham a quantidade necessária em estoque
   insumosSemEstoque?: string[];
 }
@@ -22,8 +25,8 @@ export class LaudoService {
 
   constructor(private http: HttpClient) {}
 
-  create(solicitacaoId: number, conteudo: string) {
-    return this.http.post<LaudoDto>(this.url, { solicitacaoId, conteudo });
+  create(solicitacaoId: number, laudo: { conteudo?: string; estrutura?: EstruturaLaudo }) {
+    return this.http.post<LaudoDto>(this.url, { solicitacaoId, ...laudo });
   }
 
   getById(id: number) {

@@ -19,7 +19,10 @@
     <table mat-table [dataSource]="tipos" class="w-100 tabela-cartoes">
       <ng-container matColumnDef="nome">
         <th mat-header-cell *matHeaderCellDef>Nome</th>
-        <td mat-cell *matCellDef="let t"><strong>{{ t.nome }}</strong></td>
+        <td mat-cell *matCellDef="let t">
+          <strong>{{ t.nome }}</strong>
+          @if (t.padrao) { <span class="selo-padrao" matTooltip="Exame padrão: campos e valores de referência já cadastrados">Padrão</span> }
+        </td>
       </ng-container>
 
       <ng-container matColumnDef="prazo">
@@ -40,7 +43,7 @@
         <th mat-header-cell *matHeaderCellDef></th>
         <td mat-cell *matCellDef="let t">
           @if (t.ativo) {
-          <button mat-icon-button (click)="templates(t)" matTooltip="Modelos de laudo">
+          <button mat-icon-button (click)="templates(t)" matTooltip="Modelo de laudo">
             <mat-icon>description</mat-icon>
           </button>
           <button mat-icon-button (click)="insumos(t)" matTooltip="Insumos consumidos">

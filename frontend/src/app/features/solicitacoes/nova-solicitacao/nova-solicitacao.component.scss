@@ -90,3 +90,10 @@ mat-spinner { display: inline-block; margin-right: 8px; }
     button { width: 100%; }
   }
 }
+
+.aviso-sem-exame { color: #c62828; }
+.falta-preencher { font-size: 13px; color: #757575; margin-right: auto; align-self: center; }
+@media (max-width: 600px) {
+  .acoes { flex-wrap: wrap; }
+  .falta-preencher { flex-basis: 100%; }
+}

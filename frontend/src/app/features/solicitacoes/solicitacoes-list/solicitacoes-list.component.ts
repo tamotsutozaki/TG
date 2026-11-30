@@ -1,6 +1,8 @@
 import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatSelectModule } from '@angular/material/select';
 import { MatTableModule } from '@angular/material/table';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -17,13 +19,26 @@ import { SolicitacaoDto } from '../../../core/models/solicitacao.model';
   imports: [
     CommonModule, RouterLink,
     MatTableModule, MatButtonModule, MatIconModule,
-    MatCardModule, MatProgressSpinnerModule, MatTooltipModule
+    MatCardModule, MatProgressSpinnerModule, MatTooltipModule, MatFormFieldModule, MatSelectModule
   ],
   templateUrl: './solicitacoes-list.component.html',
   styleUrl: './solicitacoes-list.component.scss'
 })
 export class SolicitacoesListComponent implements OnInit {
   solicitacoes: SolicitacaoDto[] = [];
+  filtradas: SolicitacaoDto[] = [];
+  // Filtro da lista (vem do dashboard pela URL: ?filtro=andamento, vencidos ou um status)
+  filtro = '';
+  filtros = [
+    { valor: '', rotulo: 'Todas' },
+    { valor: 'andamento', rotulo: 'Em andamento' },
+    { valor: 'vencidos', rotulo: 'Prazo vencido' },
+    { valor: 'Solicitado', rotulo: 'Solicitado' },
+    { valor: 'AguardandoAmostra', rotulo: 'Aguardando Amostra' },
+    { valor: 'AmostraRecebida', rotulo: 'Amostra Recebida' },
+    { valor: 'EmAnalise', rotulo: 'Em Análise' },
+    { valor: 'Concluido', rotulo: 'Concluído' }
+  ];
   loading = true;
   auth = inject(AuthService);
 
@@ -40,13 +55,37 @@ export class SolicitacoesListComponent implements OnInit {
     Concluido: 'Concluído'
   };
 
-  constructor(private service: SolicitacaoService, private router: Router) {}
+  constructor(private service: SolicitacaoService, private router: Router, private route: ActivatedRoute) {}
 
   ngOnInit() {
+    this.route.queryParamMap.subscribe(q => {
+      const f = q.get('filtro') ?? '';
+      this.filtro = this.filtros.some(x => x.valor === f) ? f : '';
+      this.aplicarFiltro();
+    });
     this.service.getAll().subscribe({
-      next: data => { this.solicitacoes = data; this.loading = false; },
+      next: data => { this.solicitacoes = data; this.aplicarFiltro(); this.loading = false; },
       error: () => { this.loading = false; }
     });
+  }
+
+  mudarFiltro(valor: string) {
+    this.router.navigate([], { queryParams: { filtro: valor || null }, replaceUrl: true });
+  }
+
+  private aplicarFiltro() {
+    const hoje = new Date();
+    hoje.setHours(0, 0, 0, 0);
+    // "Prazo vencido" com a mesma regra do dashboard
+    const vencida = (s: SolicitacaoDto) => s.status !== 'Concluido'
+      && s.dataEstimadaConclusao != null && new Date(s.dataEstimadaConclusao) < hoje;
+    const regra: Record<string, (s: SolicitacaoDto) => boolean> = {
+      '': () => true,
+      andamento: s => s.status !== 'Concluido',
+      vencidos: vencida
+    };
+    const passa = regra[this.filtro] ?? ((s: SolicitacaoDto) => s.status === this.filtro);
+    this.filtradas = this.solicitacoes.filter(passa);
   }
 
   nova() { this.router.navigate(['/solicitacoes/nova']); }

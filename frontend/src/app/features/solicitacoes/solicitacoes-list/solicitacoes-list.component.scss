@@ -59,3 +59,7 @@ table { border-radius: 8px; overflow: hidden; }
   .mat-column-laboratorio { order: 6; flex-basis: 100%; color: #888; font-size: 13px !important; }
   .mat-column-acoes { display: none !important; }
 }
+
+.filtros { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
+.campo-filtro { width: 220px; }
+.contagem { font-size: 13px; color: #757575; }

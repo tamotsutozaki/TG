@@ -29,7 +29,27 @@ public class LaudoService(
         if (solicitacao.Status is not (StatusSolicitacao.AmostraRecebida or StatusSolicitacao.EmAnalise))
             throw new RegraNegocioException("O laudo só pode ser emitido depois do recebimento da amostra.");
 
-        Validacao.Obrigatorio(input.Conteudo, "o conteúdo do laudo");
+        // Exame padrão: resultados nos campos do modelo em uso; demais exames: texto livre
+        var tipo = await tipoExameRepository.GetByIdComDetalhesAsync(solicitacao.TipoExameId);
+        var modelo = EstruturaLaudoRegras.Desserializar(
+            tipo?.Templates.OrderByDescending(t => t.Versao).FirstOrDefault()?.Estrutura);
+
+        string conteudo;
+        string? estrutura = null;
+        if (modelo is not null)
+        {
+            if (input.Estrutura is null)
+                throw new RegraNegocioException("Preencha os resultados do laudo.");
+            var preenchida = EstruturaLaudoRegras.PreencherResultados(modelo, input.Estrutura);
+            estrutura = EstruturaLaudoRegras.Serializar(preenchida);
+            conteudo = EstruturaLaudoRegras.ComoTexto(preenchida);
+        }
+        else
+        {
+            conteudo = Validacao.Obrigatorio(input.Conteudo, "o conteúdo do laudo");
+            if (conteudo.Length > 10000)
+                throw new RegraNegocioException("O laudo pode ter no máximo 10000 caracteres.");
+        }
 
         var laboratorio = await laboratorioRepository.GetByIdAsync(solicitacao.LaboratorioId)
             ?? throw new RegraNegocioException("Laboratório não encontrado.");
@@ -37,7 +57,8 @@ public class LaudoService(
         var laudo = new Laudo
         {
             SolicitacaoId = input.SolicitacaoId,
-            Conteudo = input.Conteudo,
+            Conteudo = conteudo,
+            Estrutura = estrutura,
             EmitidoPorId = currentUser.Id,
             EmitidoEm = DateTime.UtcNow,
             // Assinatura: responsável técnico do laboratório no momento da emissão
@@ -123,6 +144,7 @@ public class LaudoService(
             DataSolicitacao: HorarioBrasilia.DeUtc(s.CriadoEm),
             DataEmissao: HorarioBrasilia.DeUtc(laudo.EmitidoEm),
             Conteudo: laudo.Conteudo,
+            Estrutura: EstruturaLaudoRegras.Desserializar(laudo.Estrutura),
             ResponsavelTecnicoNome: laudo.ResponsavelTecnicoNome,
             ResponsavelTecnicoCrmv: FormatarCrmv(laudo));
 
@@ -187,5 +209,6 @@ public class LaudoService(
             l.Conteudo,
             l.ResponsavelTecnicoNome,
             FormatarCrmv(l),
-            l.EmitidoEm);
+            l.EmitidoEm,
+            EstruturaLaudoRegras.Desserializar(l.Estrutura));
 }

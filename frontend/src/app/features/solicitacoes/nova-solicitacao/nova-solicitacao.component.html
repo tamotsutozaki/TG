@@ -80,7 +80,13 @@
             <mat-option [value]="tipo.id">{{ tipo.nome }}</mat-option>
           }
         </mat-select>
-        @if (form.get('tipoExameId')?.hasError('required') && form.get('tipoExameId')?.touched) {
+        @if (semTiposExame) {
+          <!-- Sem exame para escolher: explica em vez de só marcar o campo em vermelho -->
+          <mat-hint class="aviso-sem-exame">
+            @if (isVet) { Este laboratório ainda não tem exames disponíveis. }
+            @else { Nenhum tipo de exame ativo. Cadastre ou reative um em Tipos de Exame. }
+          </mat-hint>
+        } @else if (form.get('tipoExameId')?.hasError('required') && form.get('tipoExameId')?.touched) {
           <mat-error>Selecione o tipo de exame</mat-error>
         }
       </mat-form-field>
@@ -120,9 +126,12 @@
         </mat-form-field>
         <mat-form-field appearance="outline">
           <mat-label>UF do CRMV</mat-label>
-          <mat-select formControlName="crmvEstado">
-            @for (uf of ufs; track uf) { <mat-option [value]="uf">{{ uf }}</mat-option> }
-          </mat-select>
+          <input matInput formControlName="crmvEstado" appUf [matAutocomplete]="autoCrmvEstado" autocomplete="off" placeholder="Sigla ou nome" />
+          <mat-autocomplete #autoCrmvEstado="matAutocomplete" autoActiveFirstOption>
+            @for (u of filtrarUfs(form.get('vetSolicitante.crmvEstado')?.value); track u.sigla) {
+              <mat-option [value]="u.sigla">{{ u.sigla }} — {{ u.nome }}</mat-option>
+            }
+          </mat-autocomplete>
           <mat-error>{{ erro(form.get('vetSolicitante.crmvEstado')) }}</mat-error>
         </mat-form-field>
         <mat-form-field appearance="outline">
@@ -211,8 +220,11 @@
   </mat-card>
 
   <div class="acoes">
+    @if (form.invalid && !salvando) {
+      <span class="falta-preencher">Preencha os campos obrigatórios (*) para criar a solicitação.</span>
+    }
     <button mat-stroked-button type="button" (click)="voltar()">Cancelar</button>
-    <button mat-raised-button color="primary" type="submit" [disabled]="salvando">
+    <button mat-raised-button color="primary" type="submit" [disabled]="salvando || form.invalid">
       @if (salvando) { <mat-spinner diameter="18"></mat-spinner> }
       @else { Criar Solicitação }
     </button>

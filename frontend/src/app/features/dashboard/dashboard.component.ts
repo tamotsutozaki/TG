@@ -87,6 +87,15 @@ export class DashboardComponent implements OnInit {
     this.estoqueBaixo = insumos.filter(i => i.emEstoqueBaixo);
   }
 
+  // Cartões e contadores levam à lista já filtrada (?filtro=andamento, vencidos ou um status)
+  verSolicitacoes(filtro: string) {
+    this.router.navigate(['/solicitacoes'], { queryParams: filtro ? { filtro } : {} });
+  }
+
+  irPara(rota: string) {
+    this.router.navigate([rota]);
+  }
+
   abrirSolicitacao(id: number) {
     this.router.navigate(['/solicitacoes', id]);
   }

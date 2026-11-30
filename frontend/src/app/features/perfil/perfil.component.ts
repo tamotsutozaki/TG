@@ -1,3 +1,5 @@
+import { MatAutocompleteModule } from '@angular/material/autocomplete';
+import { UfDirective, filtrarUfs, ufValida } from '../../shared/uf';
 import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
@@ -13,7 +15,7 @@ import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { AuthService } from '../../core/services/auth.service';
 import { PerfilService } from '../../core/services/perfil.service';
 import { PerfilLaboratorio, PerfilVeterinario } from '../../core/models/perfil.model';
-import { UFS, formatarCrmv, linkAbsoluto } from '../../shared/formatadores';
+import { formatarCrmv, linkAbsoluto } from '../../shared/formatadores';
 import { LIMITE, MASCARAS, crmv, email, erroCampo, semSoEspacos, soLetras, telefone } from '../../shared/validacao';
 
 function senhasIguais(group: AbstractControl): ValidationErrors | null {
@@ -24,7 +26,7 @@ function senhasIguais(group: AbstractControl): ValidationErrors | null {
   selector: 'app-perfil',
   standalone: true,
   imports: [
-    CommonModule, ReactiveFormsModule,
+    CommonModule, MatAutocompleteModule, UfDirective, ReactiveFormsModule,
     MatCardModule, MatFormFieldModule, MatInputModule, MatSelectModule,
     MatButtonModule, MatIconModule, MatProgressSpinnerModule, MatSnackBarModule, ...MASCARAS
   ],
@@ -37,9 +39,8 @@ export class PerfilComponent implements OnInit {
   private clipboard = inject(Clipboard);
   private snack = inject(MatSnackBar);
   private fb = inject(FormBuilder);
-
-  ufs = UFS;
   erro = erroCampo;
+  filtrarUfs = filtrarUfs;
   limite = LIMITE;
   loading = true;
   salvando = false;
@@ -52,12 +53,12 @@ export class PerfilComponent implements OnInit {
     nome: ['', [Validators.required, semSoEspacos, Validators.maxLength(LIMITE.nomeLaboratorio)]],
     endereco: ['', [Validators.required, semSoEspacos, Validators.maxLength(LIMITE.endereco)]],
     cidade: ['', [Validators.required, semSoEspacos, soLetras, Validators.maxLength(LIMITE.cidade)]],
-    uf: ['', Validators.required],
+    uf: ['', [Validators.required, ufValida]],
     telefone: ['', [Validators.required, semSoEspacos, telefone]],
     email: ['', [Validators.required, semSoEspacos, email, Validators.maxLength(LIMITE.email)]],
     responsavelTecnicoNome: ['', [Validators.required, semSoEspacos, soLetras, Validators.maxLength(LIMITE.nome)]],
     responsavelTecnicoCrmvNumero: ['', [Validators.required, semSoEspacos, crmv]],
-    responsavelTecnicoCrmvEstado: ['', Validators.required]
+    responsavelTecnicoCrmvEstado: ['', [Validators.required, ufValida]]
   });
 
   formVeterinario = this.fb.group({

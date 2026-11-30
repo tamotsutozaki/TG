@@ -85,6 +85,15 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext
             e.HasIndex(l => l.CodigoVinculo).IsUnique();
         });
 
+        // Exame padrão: no máximo um de cada código por laboratório
+        modelBuilder.Entity<TipoExame>(e =>
+        {
+            e.Property(t => t.CodigoPadrao).HasMaxLength(40);
+            e.HasIndex(t => new { t.LaboratorioId, t.CodigoPadrao })
+                .IsUnique()
+                .HasFilter("[CodigoPadrao] IS NOT NULL");
+        });
+
         modelBuilder.Entity<ConviteLaboratorio>(e =>
         {
             e.Property(c => c.TokenHash).HasMaxLength(64);

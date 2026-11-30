@@ -4,6 +4,9 @@ public class Laudo : EntityBase
 {
     public string Conteudo { get; set; } = string.Empty;
     public string? PdfUrl { get; set; }
+
+    // Laudo estruturado: cópia do modelo com os resultados preenchidos (Conteudo guarda a versão em texto)
+    public string? Estrutura { get; set; }
     public DateTime EmitidoEm { get; set; }
 
     // Responsável técnico no momento da emissão: o laudo continua assinado por ele
