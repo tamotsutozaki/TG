@@ -25,7 +25,24 @@
   <mat-card class="secao">
     <mat-card-header><mat-card-title>Progresso</mat-card-title></mat-card-header>
     <mat-card-content>
-      <div class="status-timeline">
+      @if (cancelamento) {
+        <div class="aviso-status cancelado">
+          <mat-icon>cancel</mat-icon>
+          <div>
+            <strong>Solicitação cancelada em {{ cancelamento.alteradoEm | date:'dd/MM/yyyy HH:mm' }}</strong>
+            <span>Motivo: {{ motivoCancelamento() }}</span>
+          </div>
+        </div>
+      } @else if (motivoRecusa) {
+        <div class="aviso-status recusa">
+          <mat-icon>report</mat-icon>
+          <div>
+            <strong>Amostra anterior recusada, aguardando nova amostra</strong>
+            <span>Motivo: {{ motivoRecusa }}</span>
+          </div>
+        </div>
+      }
+      <div class="status-timeline" [class.cancelada]="cancelamento">
         @for (s of statusOrdem; track s; let i = $index) {
           <div class="status-step" [class.ativo]="i <= statusAtualIndex" [class.atual]="i === statusAtualIndex">
             <div class="step-dot">
@@ -60,6 +77,21 @@
             @if (atualizandoStatus) { <mat-spinner diameter="18"></mat-spinner> }
             @else { Atualizar Status }
           </button>
+        </div>
+      }
+
+      @if (podeRecusarAmostra || podeCancelar) {
+        <div class="acoes-status">
+          @if (podeRecusarAmostra) {
+            <button mat-stroked-button color="warn" (click)="recusarAmostra()">
+              <mat-icon>report</mat-icon> Recusar amostra
+            </button>
+          }
+          @if (podeCancelar) {
+            <button mat-button color="warn" (click)="cancelar()">
+              <mat-icon>cancel</mat-icon> Cancelar solicitação
+            </button>
+          }
         </div>
       }
     </mat-card-content>
@@ -180,6 +212,8 @@
             </button>
           </div>
         }
+      } @else if (solicitacao.status === 'Cancelado') {
+        <p class="sem-laudo">Solicitação cancelada: não haverá laudo.</p>
       } @else {
         <p class="sem-laudo">Laudo disponível após o exame ser concluído.</p>
       }

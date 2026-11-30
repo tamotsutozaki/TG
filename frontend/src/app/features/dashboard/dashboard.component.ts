@@ -16,7 +16,7 @@ import { LaudoService } from '../../core/services/laudo.service';
 import { SolicitacaoDto } from '../../core/models/solicitacao.model';
 import { InsumoDto } from '../../core/models/insumo.model';
 import { VinculoVeterinario } from '../../core/models/veterinario.model';
-import { diasAte, prazoVencido, prontaParaLaudo, venceHoje } from '../../shared/prazos';
+import { diasAte, emAndamento, prazoVencido, prontaParaLaudo, venceHoje } from '../../shared/prazos';
 
 /** Grupo da fila de trabalho: solicitações com a mesma próxima ação. */
 interface GrupoFila {
@@ -105,7 +105,7 @@ export class DashboardComponent implements OnInit {
     const porPrazo = (a: SolicitacaoDto, b: SolicitacaoDto) =>
       (a.dataEstimadaConclusao ? +new Date(a.dataEstimadaConclusao) : Infinity)
       - (b.dataEstimadaConclusao ? +new Date(b.dataEstimadaConclusao) : Infinity);
-    const andamento = solicitacoes.filter(s => s.status !== 'Concluido').sort(porPrazo);
+    const andamento = solicitacoes.filter(emAndamento).sort(porPrazo);
     this.emAndamento = andamento.length;
     this.fila = [
       {

@@ -586,6 +586,47 @@ def test_5_12_dashboard(janelas):
     expect(alerta).to_contain_text("Tubo EDTA")
     alerta.click()
     expect(pg).to_have_url(re.compile(r"/insumos$"))
+    recusa_e_cancelamento(janelas)
+
+
+def recusa_e_cancelamento(janelas):
+    """Amostra recusada volta a aguardar nova amostra; cancelamento encerra a solicitação sem laudo."""
+    pg = janelas.lab
+    abrir_solicitacao(pg, "Nina")
+    expect(botao(pg, "Recusar amostra")).to_have_count(0)
+    avancar_status(pg, "Aguardando Amostra")
+    avancar_status(pg, "Amostra Recebida")
+    botao(pg, "Recusar amostra").click()
+    expect(botao(dialogo(pg), "Recusar amostra")).to_be_disabled()
+    campo(dialogo(pg), "Motivo da recusa (ex.: amostra hemolisada)").fill("Amostra hemolisada")
+    botao(dialogo(pg), "Recusar amostra").click()
+    expect(aviso(pg)).to_contain_text("Amostra recusada.")
+    expect(pg.locator(".page-header .status-chip")).to_have_text("Aguardando Amostra")
+    expect(pg.locator(".aviso-status")).to_contain_text("Amostra hemolisada")
+    expect(pg.locator(".historico-item").last).to_contain_text("Amostra recusada: Amostra hemolisada")
+
+    abrir_solicitacao(pg, "Bidu")
+    botao(pg, "Cancelar solicitação").click()
+    campo(dialogo(pg), "Motivo do cancelamento").fill("Tutor desistiu do exame")
+    botao(dialogo(pg), "Cancelar solicitação").click()
+    expect(aviso(pg)).to_contain_text("Solicitação cancelada.")
+    expect(pg.locator(".page-header .status-chip")).to_have_text("Cancelado")
+    expect(pg.locator(".aviso-status")).to_contain_text("Tutor desistiu do exame")
+    expect(pg.get_by_text("Solicitação cancelada: não haverá laudo.")).to_be_visible()
+    expect(botao(pg, "Cancelar solicitação")).to_have_count(0)
+    expect(pg.locator(".btn-editar")).to_have_count(0)
+    menu(pg, "Solicitações")
+    selecionar(pg, "Mostrar", "Cancelado")
+    expect(pg.locator("tr.mat-mdc-row")).to_have_count(1)
+    expect(linha(pg, "Bidu")).to_be_visible()
+    menu(pg, "Dashboard")
+    expect(pg.get_by_role("region", name="Novas solicitações")).not_to_contain_text("Bidu")
+
+    # O veterinário vê o cancelamento e o motivo, sem as ações do laboratório
+    vet = janelas.vet
+    abrir_solicitacao(vet, "Bidu")
+    expect(vet.locator(".aviso-status")).to_contain_text("Tutor desistiu do exame")
+    expect(botao(vet, "Cancelar solicitação")).to_have_count(0)
 
 
 # ═══ Parte 6 — Dois laboratórios ═════════════════════════════════════════════

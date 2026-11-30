@@ -7,5 +7,7 @@ public interface ISolicitacaoService
     Task<SolicitacaoDto> CreateAsync(CreateSolicitacaoInput input);
     Task<SolicitacaoDetalhadaDto?> UpdateStatusAsync(int id, UpdateStatusInput input);
     Task<SolicitacaoDetalhadaDto?> UpdateAsync(int id, UpdateSolicitacaoInput input);
+    Task<SolicitacaoDetalhadaDto?> RecusarAmostraAsync(int id, MotivoInput input);
+    Task<SolicitacaoDetalhadaDto?> CancelarAsync(int id, MotivoInput input);
     Task<ConsultaPublicaDto?> GetByCodigoPublicoAsync(string codigo);
 }

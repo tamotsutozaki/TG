@@ -44,6 +44,23 @@ public class SolicitacoesController(ISolicitacaoService solicitacaoService) : Co
         return updated is null ? NotFound() : Ok(updated);
     }
 
+    // Amostra imprópria: registra o motivo e volta a aguardar uma nova amostra
+    [HttpPost("{id:int}/recusar-amostra")]
+    [Authorize(Roles = "Patologista")]
+    public async Task<IActionResult> RecusarAmostra(int id, [FromBody] MotivoInput input)
+    {
+        var updated = await solicitacaoService.RecusarAmostraAsync(id, input);
+        return updated is null ? NotFound() : Ok(updated);
+    }
+
+    [HttpPost("{id:int}/cancelar")]
+    [Authorize(Roles = "Patologista")]
+    public async Task<IActionResult> Cancelar(int id, [FromBody] MotivoInput input)
+    {
+        var updated = await solicitacaoService.CancelarAsync(id, input);
+        return updated is null ? NotFound() : Ok(updated);
+    }
+
     [HttpGet("consulta/{codigo}")]
     [AllowAnonymous]
     public async Task<IActionResult> ConsultaPublica(string codigo)

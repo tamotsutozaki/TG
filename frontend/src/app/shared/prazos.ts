@@ -9,7 +9,8 @@ export function diasAte(data: string | Date): number {
   return Math.round((alvo.getTime() - hoje.getTime()) / 86_400_000);
 }
 
-const emAndamento = (s: SolicitacaoDto) => s.status !== 'Concluido';
+/** Nem concluída nem cancelada. */
+export const emAndamento = (s: SolicitacaoDto) => s.status !== 'Concluido' && s.status !== 'Cancelado';
 
 /** Não concluída e com previsão antes de hoje. */
 export const prazoVencido = (s: SolicitacaoDto) =>

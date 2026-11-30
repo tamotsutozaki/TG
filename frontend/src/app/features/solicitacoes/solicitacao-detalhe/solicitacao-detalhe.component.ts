@@ -14,12 +14,13 @@ import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatStepperModule } from '@angular/material/stepper';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { EditarSolicitacaoDialogComponent } from './editar-solicitacao-dialog.component';
+import { pedirMotivo } from '../../../shared/motivo-dialog.component';
 import { SolicitacaoService } from '../../../core/services/solicitacao.service';
 import { LaudoService, LaudoDto } from '../../../core/services/laudo.service';
 import { TipoExameService } from '../../../core/services/tipo-exame.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { TemplateLaudoDto } from '../../../core/models/tipo-exame.model';
-import { SolicitacaoDetalhadaDto, StatusSolicitacao } from '../../../core/models/solicitacao.model';
+import { HistoricoStatusDto, SolicitacaoDetalhadaDto, StatusSolicitacao } from '../../../core/models/solicitacao.model';
 import { METODO_ENTRADA_LABEL, SEXO_LABEL } from '../../../shared/formatadores';
 
 import { mensagemErro } from '../../../shared/erros';
@@ -69,7 +70,8 @@ export class SolicitacaoDetalheComponent implements OnInit {
     AguardandoAmostra: 'Aguardando Amostra',
     AmostraRecebida: 'Amostra Recebida',
     EmAnalise: 'Em Análise',
-    Concluido: 'Concluído'
+    Concluido: 'Concluído',
+    Cancelado: 'Cancelado'
   };
 
   proximos: StatusSolicitacao[] = [];
@@ -119,6 +121,7 @@ export class SolicitacaoDetalheComponent implements OnInit {
 
   calcularProximos() {
     if (!this.solicitacao) return;
+    if (this.solicitacao.status === 'Cancelado') { this.proximos = []; return; }
     const idx = this.statusOrdem.indexOf(this.solicitacao.status);
     // "Concluído" não é escolhido aqui: a solicitação é concluída ao emitir o laudo
     this.proximos = this.statusOrdem.slice(idx + 1).filter(s => s !== 'Concluido');
@@ -126,7 +129,82 @@ export class SolicitacaoDetalheComponent implements OnInit {
 
   get statusAtualIndex(): number {
     if (!this.solicitacao) return 0;
-    return this.statusOrdem.indexOf(this.solicitacao.status);
+    // Cancelada: a linha do tempo mostra até onde chegou antes do cancelamento
+    const status = this.cancelamento?.statusAnterior ?? this.solicitacao.status;
+    return this.statusOrdem.indexOf(status);
+  }
+
+  private get ultimoHistorico(): HistoricoStatusDto | undefined {
+    const h = this.solicitacao?.historico ?? [];
+    return h[h.length - 1];
+  }
+
+  /** Registro do cancelamento (status Cancelado). */
+  get cancelamento(): HistoricoStatusDto | undefined {
+    return this.solicitacao?.status === 'Cancelado' ? this.ultimoHistorico : undefined;
+  }
+
+  /** Motivo da última recusa, enquanto a solicitação espera a nova amostra. */
+  get motivoRecusa(): string | null {
+    const h = this.ultimoHistorico;
+    return this.solicitacao?.status === 'AguardandoAmostra' && h?.observacao?.startsWith('Amostra recusada:')
+      ? h.observacao.replace('Amostra recusada:', '').trim() : null;
+  }
+
+  motivoCancelamento(): string {
+    return this.cancelamento?.observacao?.replace(/^Cancelada:\s*/, '') ?? '';
+  }
+
+  get podeRecusarAmostra(): boolean {
+    return this.isPatologista && (this.solicitacao?.status === 'AmostraRecebida' || this.solicitacao?.status === 'EmAnalise');
+  }
+
+  get podeCancelar(): boolean {
+    const s = this.solicitacao?.status;
+    return this.isPatologista && !!s && s !== 'Concluido' && s !== 'Cancelado';
+  }
+
+  recusarAmostra() {
+    if (!this.solicitacao) return;
+    pedirMotivo(this.dialog, {
+      titulo: 'Recusar amostra',
+      mensagem: 'A solicitação volta para "Aguardando amostra" e o veterinário vê o motivo no histórico.',
+      rotulo: 'Motivo da recusa (ex.: amostra hemolisada)',
+      confirmar: 'Recusar amostra',
+      perigoso: true
+    }).subscribe(motivo => {
+      if (!motivo || !this.solicitacao) return;
+      this.solicitacaoService.recusarAmostra(this.solicitacao.id, motivo).subscribe({
+        next: s => this.aposMudarStatus(s, 'Amostra recusada. Aguardando nova amostra.'),
+        error: e => this.snack.open(mensagemErro(e, 'Não foi possível recusar a amostra.'), 'OK', { duration: 5000 })
+      });
+    });
+  }
+
+  cancelar() {
+    if (!this.solicitacao) return;
+    pedirMotivo(this.dialog, {
+      titulo: 'Cancelar solicitação',
+      mensagem: 'A solicitação é encerrada sem laudo. Essa ação não pode ser desfeita.',
+      rotulo: 'Motivo do cancelamento',
+      confirmar: 'Cancelar solicitação',
+      perigoso: true
+    }).subscribe(motivo => {
+      if (!motivo || !this.solicitacao) return;
+      this.solicitacaoService.cancelar(this.solicitacao.id, motivo).subscribe({
+        next: s => this.aposMudarStatus(s, 'Solicitação cancelada.'),
+        error: e => this.snack.open(mensagemErro(e, 'Não foi possível cancelar a solicitação.'), 'OK', { duration: 5000 })
+      });
+    });
+  }
+
+  private aposMudarStatus(s: SolicitacaoDetalhadaDto, aviso: string) {
+    this.solicitacao = s;
+    this.mostrarFormLaudo = false;
+    this.estruturaLaudo = null;
+    this.novoStatus.reset();
+    this.calcularProximos();
+    this.snack.open(aviso, 'OK', { duration: 4000 });
   }
 
   atualizarStatus() {
@@ -219,7 +297,8 @@ export class SolicitacaoDetalheComponent implements OnInit {
   }
 
   get podeEditar(): boolean {
-    return this.isPatologista && !!this.solicitacao && this.solicitacao.status !== 'Concluido';
+    return this.isPatologista && !!this.solicitacao
+      && this.solicitacao.status !== 'Concluido' && this.solicitacao.status !== 'Cancelado';
   }
 
   editar() {

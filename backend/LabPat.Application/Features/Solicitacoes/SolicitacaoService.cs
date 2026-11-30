@@ -100,8 +100,12 @@ public class SolicitacaoService(
             throw new RegraNegocioException("Status inválido.");
         if (solicitacao.Status == StatusSolicitacao.Concluido)
             throw new RegraNegocioException("Esta solicitação já foi concluída.");
+        if (solicitacao.Status == StatusSolicitacao.Cancelado)
+            throw new RegraNegocioException("Esta solicitação foi cancelada.");
         if (input.NovoStatus == StatusSolicitacao.Concluido)
             throw new RegraNegocioException("A solicitação é concluída ao emitir o laudo.");
+        if (input.NovoStatus == StatusSolicitacao.Cancelado)
+            throw new RegraNegocioException("Use a opção Cancelar solicitação, informando o motivo.");
         if (input.NovoStatus <= solicitacao.Status)
             throw new RegraNegocioException("O status só pode avançar para uma etapa seguinte.");
 
@@ -135,6 +139,8 @@ public class SolicitacaoService(
 
         if (solicitacao.Status == StatusSolicitacao.Concluido)
             throw new RegraNegocioException("O laudo já foi emitido: os dados desta solicitação não podem mais ser alterados.");
+        if (solicitacao.Status == StatusSolicitacao.Cancelado)
+            throw new RegraNegocioException("Solicitação cancelada: os dados não podem mais ser alterados.");
 
         if (input.TipoExameId != solicitacao.TipoExameId)
         {
@@ -176,6 +182,63 @@ public class SolicitacaoService(
         solicitacaoRepository.Update(solicitacao);
         await unitOfWork.CommitAsync();
         return ToDetalhadoDto(solicitacao);
+    }
+
+    /// <summary>
+    /// Amostra imprópria (hemolisada, coagulada, volume insuficiente...): o motivo vai para o
+    /// histórico e a solicitação volta para "Aguardando amostra", à espera de uma nova coleta.
+    /// </summary>
+    public async Task<SolicitacaoDetalhadaDto?> RecusarAmostraAsync(int id, MotivoInput input)
+    {
+        var solicitacao = await solicitacaoRepository.GetByIdComDetalhesAsync(id);
+        if (solicitacao is null) return null;
+
+        if (solicitacao.Status is not (StatusSolicitacao.AmostraRecebida or StatusSolicitacao.EmAnalise))
+            throw new RegraNegocioException("Só é possível recusar a amostra depois que ela foi recebida e antes do laudo.");
+
+        var motivo = Motivo(input);
+        MudarStatus(solicitacao, StatusSolicitacao.AguardandoAmostra, $"Amostra recusada: {motivo}");
+        await unitOfWork.CommitAsync();
+        return ToDetalhadoDto(solicitacao);
+    }
+
+    /// <summary>Encerra a solicitação antes do laudo (pedido duplicado, desistência do tutor...).</summary>
+    public async Task<SolicitacaoDetalhadaDto?> CancelarAsync(int id, MotivoInput input)
+    {
+        var solicitacao = await solicitacaoRepository.GetByIdComDetalhesAsync(id);
+        if (solicitacao is null) return null;
+
+        if (solicitacao.Status == StatusSolicitacao.Concluido)
+            throw new RegraNegocioException("O laudo já foi emitido: a solicitação não pode ser cancelada.");
+        if (solicitacao.Status == StatusSolicitacao.Cancelado)
+            throw new RegraNegocioException("Esta solicitação já foi cancelada.");
+
+        var motivo = Motivo(input);
+        MudarStatus(solicitacao, StatusSolicitacao.Cancelado, $"Cancelada: {motivo}");
+        await unitOfWork.CommitAsync();
+        return ToDetalhadoDto(solicitacao);
+    }
+
+    private static string Motivo(MotivoInput input)
+    {
+        var motivo = Validacao.Obrigatorio(input?.Motivo, "o motivo");
+        if (motivo.Length > 500)
+            throw new RegraNegocioException("O motivo pode ter no máximo 500 caracteres.");
+        return motivo;
+    }
+
+    private void MudarStatus(Solicitacao solicitacao, StatusSolicitacao novo, string observacao)
+    {
+        solicitacao.Historico.Add(new HistoricoStatus
+        {
+            SolicitacaoId = solicitacao.Id,
+            StatusAnterior = solicitacao.Status,
+            StatusNovo = novo,
+            AlteradoPorId = currentUser.Id,
+            Observacao = observacao
+        });
+        solicitacao.Status = novo;
+        solicitacaoRepository.Update(solicitacao);
     }
 
     public async Task<ConsultaPublicaDto?> GetByCodigoPublicoAsync(string codigo)

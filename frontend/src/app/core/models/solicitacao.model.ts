@@ -3,7 +3,8 @@ export type StatusSolicitacao =
   | 'AguardandoAmostra'
   | 'AmostraRecebida'
   | 'EmAnalise'
-  | 'Concluido';
+  | 'Concluido'
+  | 'Cancelado';
 
 export type MetodoEntrada = 'Manual' | 'Imagem' | 'PDF' | 'Audio';
 

@@ -33,6 +33,12 @@ import { ConsultaPublicaDto } from '../../core/models/solicitacao.model';
               <p>{{ erro }}</p>
             </div>
           } @else if (dados) {
+            @if (dados.status === 'Cancelado') {
+            <div class="cancelada">
+              <mat-icon>cancel</mat-icon>
+              <span>Esta solicitação foi cancelada pelo laboratório. Em caso de dúvida, fale com o veterinário.</span>
+            </div>
+            } @else {
             <div class="progresso">
               <div class="progresso-texto">
                 <span>Andamento do exame</span>
@@ -40,6 +46,7 @@ import { ConsultaPublicaDto } from '../../core/models/solicitacao.model';
               </div>
               <mat-progress-bar mode="determinate" [value]="etapa(dados.status) / etapas.length * 100"></mat-progress-bar>
             </div>
+            }
             <div class="info-grid">
               <div class="info-item">
                 <span class="label">Código</span>
@@ -93,6 +100,7 @@ import { ConsultaPublicaDto } from '../../core/models/solicitacao.model';
     .progresso { margin-top: 16px; display: flex; flex-direction: column; gap: 8px; }
     .progresso-texto { display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: #666; }
     mat-progress-bar { border-radius: 4px; height: 6px; }
+    .cancelada { margin-top: 16px; display: flex; gap: 8px; align-items: flex-start; padding: 12px; border-radius: 8px; background: #fdecea; color: #b71c1c; font-size: 14px; }
     .erro { display: flex; flex-direction: column; align-items: center; color: #c62828; padding: 24px; }
   `]
 })
@@ -108,6 +116,8 @@ export class ConsultaPublicaComponent {
     EmAnalise: 'Em Análise',
     Concluido: 'Concluído'
   };
+  // Cancelada fica fora das etapas: mostra um aviso no lugar da barra de andamento
+  private rotuloCancelado = 'Cancelado';
 
   constructor(private route: ActivatedRoute, private http: HttpClient) {
     const codigo = this.route.snapshot.paramMap.get('codigo')!;
@@ -121,5 +131,5 @@ export class ConsultaPublicaComponent {
   etapas = Object.keys(this.statusLabels);
   etapa(s: string) { return this.etapas.indexOf(s) + 1; }
 
-  statusLabel(s: string) { return this.statusLabels[s] ?? s; }
+  statusLabel(s: string) { return s === 'Cancelado' ? this.rotuloCancelado : this.statusLabels[s] ?? s; }
 }

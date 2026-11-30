@@ -33,6 +33,15 @@ export class SolicitacaoService {
     return this.http.put<SolicitacaoDetalhadaDto>(`${this.url}/${id}`, input);
   }
 
+  // Amostra imprópria: volta a aguardar nova amostra (motivo no histórico)
+  recusarAmostra(id: number, motivo: string) {
+    return this.http.post<SolicitacaoDetalhadaDto>(`${this.url}/${id}/recusar-amostra`, { motivo });
+  }
+
+  cancelar(id: number, motivo: string) {
+    return this.http.post<SolicitacaoDetalhadaDto>(`${this.url}/${id}/cancelar`, { motivo });
+  }
+
   consultaPublica(codigo: string) {
     return this.http.get<ConsultaPublicaDto>(`${this.url}/consulta/${codigo}`);
   }

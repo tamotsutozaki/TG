@@ -12,7 +12,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { SolicitacaoService } from '../../../core/services/solicitacao.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { SolicitacaoDto } from '../../../core/models/solicitacao.model';
-import { prazoVencido, prontaParaLaudo, venceHoje } from '../../../shared/prazos';
+import { emAndamento, prazoVencido, prontaParaLaudo, venceHoje } from '../../../shared/prazos';
 
 @Component({
   selector: 'app-solicitacoes-list',
@@ -40,7 +40,8 @@ export class SolicitacoesListComponent implements OnInit {
     { valor: 'AguardandoAmostra', rotulo: 'Aguardando Amostra' },
     { valor: 'AmostraRecebida', rotulo: 'Amostra Recebida' },
     { valor: 'EmAnalise', rotulo: 'Em Análise' },
-    { valor: 'Concluido', rotulo: 'Concluído' }
+    { valor: 'Concluido', rotulo: 'Concluído' },
+    { valor: 'Cancelado', rotulo: 'Cancelado' }
   ];
   loading = true;
   auth = inject(AuthService);
@@ -55,7 +56,8 @@ export class SolicitacoesListComponent implements OnInit {
     AguardandoAmostra: 'Aguardando Amostra',
     AmostraRecebida: 'Amostra Recebida',
     EmAnalise: 'Em Análise',
-    Concluido: 'Concluído'
+    Concluido: 'Concluído',
+    Cancelado: 'Cancelado'
   };
 
   constructor(private service: SolicitacaoService, private router: Router, private route: ActivatedRoute) {}
@@ -80,7 +82,7 @@ export class SolicitacoesListComponent implements OnInit {
     // Mesmas regras do dashboard (shared/prazos)
     const regra: Record<string, (s: SolicitacaoDto) => boolean> = {
       '': () => true,
-      andamento: s => s.status !== 'Concluido',
+      andamento: emAndamento,
       vencidos: prazoVencido,
       hoje: venceHoje,
       laudo: prontaParaLaudo

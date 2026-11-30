@@ -6,5 +6,7 @@ public enum StatusSolicitacao
     AguardandoAmostra,
     AmostraRecebida,
     EmAnalise,
-    Concluido
+    Concluido,
+    // Encerrada pelo laboratório antes do laudo (fora do fluxo normal; motivo no histórico)
+    Cancelado
 }
